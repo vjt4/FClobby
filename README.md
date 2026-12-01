@@ -56,6 +56,8 @@ Download the zip above, then (details in [`FClobby/README.txt`](FClobby/README.t
    - Rust client: `"launchWrapper": "C:\\ProgramData\\FAForever\\FClobby\\FClobby.exe"` in `%APPDATA%\FAForever\FAForever Client\config\settings.json`.
    - Java client: executable decorator `"C:\ProgramData\FAForever\FClobby\FClobby.exe" %s`.
 
+![Java FAF client executable decorator configured for Fclobby](docs/fclobby-executable-decorator.png)
+
 To undo, clear that setting again.
 
 ## Layout
