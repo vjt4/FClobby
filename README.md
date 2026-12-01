@@ -1,10 +1,10 @@
-# Fight club lobby
+# FClobby
 
 Additions to the Forged Alliance Forever game lobby (the screen when you host or join a game), running on top of FAF's own lobby. Players on the normal lobby need nothing and notice nothing: the changes only affect what your lobby shows, and the game itself is identical for everyone.
 
 - **Lobby options of inactive mods are hidden.** FAF lists the options of every installed mod; this shows only those of the sim mods the host enabled and your own UI mods.
-- **Fight Club Features** provides shared lobby preferences for hosts and clients running Nuggets Lobby:
-  - Open it with the **Fight Club Lobby** button or by clicking the Fight Club artwork.
+- **Fight Club Features** provides shared lobby preferences for hosts and clients running FClobby:
+  - Open it with the **FClobby** button or by clicking the Fight Club artwork.
   - Choose and save a preferred color. Fight Club preferences take priority over native lobby color selections and are enforced again when the host launches the game.
   - Choose a preferred mirrored slot pair for the current lobby. Slot choices are never saved between games. Reservations are first come, first served and only affect **Optimal balance mirrored (Revealed)**; they never move players around while the lobby is open.
   - Preferred slots preserve the matchups produced by FAF's optimal mirrored balance. A matched pair moves together, so when both matched players requested different pairs, the earlier reservation takes priority.
@@ -18,51 +18,51 @@ Additions to the Forged Alliance Forever game lobby (the screen when you host or
 
 ## Download
 
-**[FCLobby.zip](https://github.com/vjt4/nuggets-lobby/releases/latest/download/FCLobby.zip)**: the latest release, ready to install with `wrapper.exe` included (see [Releases](https://github.com/vjt4/nuggets-lobby/releases)). `wrapper.exe` is built from [`nuggets-lobby/source`](nuggets-lobby/source); each release lists its SHA-256.
+**[FCLobby.zip](https://github.com/vjt4/FClobby/releases/latest/download/FCLobby.zip)**: the latest release, ready to install with `FClobby.exe` included (see [Releases](https://github.com/vjt4/FClobby/releases)). `FClobby.exe` is built from [`FClobby/source`](FClobby/source); each release lists its SHA-256.
 
 ## How it works
 
 FAF's files are never modified, so the client's file check still passes and nothing is overwritten by updates.
 
-1. The client starts `wrapper.exe` instead of the game (the client's launch wrapper / executable decorator setting).
-2. The wrapper finds the client's `/init <file>` argument and writes `bin\init_nuggets_launch.lua`. That file runs the client's init file first, then `init_nuggets.lua`. The wrapper then starts the game with it; every other argument is passed through unchanged.
-3. `init_nuggets.lua` adds `nuggets-lobby\hook` to the engine's hook folders, the same mechanism mods use for their `hook/` folders, and mounts `nuggets-lobby\games` at `/nuggetslobby`.
+1. The client starts `FClobby.exe` instead of the game (the client's launch wrapper / executable decorator setting).
+2. The wrapper finds the client's `/init <file>` argument and writes `bin\init_fclobby_launch.lua`. That file runs the client's init file first, then `init_fclobby.lua`. The wrapper then starts the game with it; every other argument is passed through unchanged.
+3. `init_fclobby.lua` adds `FClobby\hook` to the engine's hook folders, the same mechanism mods use for their `hook/` folders, and mounts `FClobby\games` at `/fclobby`.
 4. When the engine loads `/lua/ui/lobby/lobby.lua`, it appends `hook/lua/ui/lobby/lobby.lua` to it in memory.
 
 Every entry point is guarded and falls back to FAF's normal behaviour on error. The lobby is not part of the simulation, so these changes cannot desync a game.
 
-Lobby players find each other with a `NuggetsLobbyHello` message. A player on the normal lobby drops it and logs at most two "Unknown message type" warnings per player who runs this lobby. Fight Club preferences and status updates, Minigame messages and Liar's Dice messages only go to players who run Nuggets Lobby. The host is authoritative for Fight Club color resolution and mirrored-slot reservations.
+Lobby players find each other with a `FCLobbyHello` message. A player on the normal lobby drops it and logs at most two "Unknown message type" warnings per player who runs this lobby. Fight Club preferences and status updates, Minigame messages and Liar's Dice messages only go to players who run FClobby. The host is authoritative for Fight Club color resolution and mirrored-slot reservations.
 
-## Building wrapper.exe
+## Building FClobby.exe
 
-The wrapper is in [`nuggets-lobby/source`](nuggets-lobby/source) (Go, standard library only). With Go installed:
+The wrapper is in [`FClobby/source`](FClobby/source) (Go, standard library only). With Go installed:
 
 ```
-cd nuggets-lobby\source
-set GOOS=windows& go build -trimpath -ldflags "-s -w -H=windowsgui" -o ..\wrapper.exe .
+cd FClobby\source
+set GOOS=windows& go build -trimpath -ldflags "-s -w -H=windowsgui" -o ..\FClobby.exe .
 ```
 
 `go test ./...` runs the tests for the argument handling.
 
 ## Installing
 
-Download the zip above, then (details in [`nuggets-lobby/README.txt`](nuggets-lobby/README.txt)):
+Download the zip above, then (details in [`FClobby/README.txt`](FClobby/README.txt)):
 
-1. Copy `init_nuggets.lua` into `C:\ProgramData\FAForever\bin\`.
-2. Copy the `nuggets-lobby` folder (with `wrapper.exe`) into `C:\ProgramData\FAForever\`.
+1. Copy `init_fclobby.lua` into `C:\ProgramData\FAForever\bin\`.
+2. Copy the `FClobby` folder (with `FClobby.exe`) into `C:\ProgramData\FAForever\`.
 3. Tell the client to start the game through the wrapper:
-   - Rust client: `"launchWrapper": "C:\\ProgramData\\FAForever\\nuggets-lobby\\wrapper.exe"` in `%APPDATA%\FAForever\FAForever Client\config\settings.json`.
-   - Java client: executable decorator `"C:\ProgramData\FAForever\nuggets-lobby\wrapper.exe" %s`.
+   - Rust client: `"launchWrapper": "C:\\ProgramData\\FAForever\\FClobby\\FClobby.exe"` in `%APPDATA%\FAForever\FAForever Client\config\settings.json`.
+   - Java client: executable decorator `"C:\ProgramData\FAForever\FClobby\FClobby.exe" %s`.
 
 To undo, clear that setting again.
 
 ## Layout
 
 ```
-init_nuggets.lua                 goes into FAForever\bin
-nuggets-lobby/
+init_fclobby.lua                 goes into FAForever\bin
+FClobby/
   README.txt                     install and usage
-  source/                        wrapper.exe (Go)
+  source/                        FClobby.exe (Go)
   hook/lua/ui/lobby/lobby.lua    appended to FAF's lobby.lua
   hook/lua/ui/dialogs/mapselect.lua
   games/

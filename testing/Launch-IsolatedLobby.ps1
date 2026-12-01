@@ -8,13 +8,13 @@ param(
 $ErrorActionPreference = 'Stop'
 
 $repoRoot = Split-Path -Parent $PSScriptRoot
-$sourcePackage = Join-Path $repoRoot 'nuggets-lobby'
-$sourceInit = Join-Path $repoRoot 'init_nuggets.lua'
+$sourcePackage = Join-Path $repoRoot 'FClobby'
+$sourceInit = Join-Path $repoRoot 'init_fclobby.lua'
 $sourceBootstrap = Join-Path $PSScriptRoot 'init_isolated.lua'
 
-$testRoot = Join-Path $repoRoot '.nuggets-test'
+$testRoot = Join-Path $repoRoot '.fclobby-test'
 $testBin = Join-Path $testRoot 'bin'
-$testPackage = Join-Path $testRoot 'nuggets-lobby'
+$testPackage = Join-Path $testRoot 'FClobby'
 $testBootstrap = Join-Path $testBin 'init_isolated.lua'
 $testLog = Join-Path $testRoot 'selective-random.log'
 $clientLog = Join-Path $testRoot 'selective-random-client.log'
@@ -25,15 +25,15 @@ $fafExe = Join-Path $fafBin 'ForgedAlliance.exe'
 $stockInit = Join-Path $fafBin 'init_faf.lua'
 $prefsDir = Join-Path $env:LOCALAPPDATA 'Gas Powered Games\Supreme Commander Forged Alliance'
 $sourcePrefs = Join-Path $prefsDir 'game.prefs'
-$testPrefsName = 'nuggets-isolated-selective-random.prefs'
+$testPrefsName = 'fc-isolated-selective-random.prefs'
 $testPrefs = Join-Path $prefsDir $testPrefsName
-$clientPrefsName = 'nuggets-isolated-selective-random-p2.prefs'
+$clientPrefsName = 'fc-isolated-selective-random-p2.prefs'
 $clientPrefs = Join-Path $prefsDir $clientPrefsName
-$stockClientPrefsName = 'nuggets-isolated-selective-random-p3.prefs'
+$stockClientPrefsName = 'fc-isolated-selective-random-p3.prefs'
 $stockClientPrefs = Join-Path $prefsDir $stockClientPrefsName
 $eightPlayerPrefs = @($testPrefs)
 foreach ($playerNumber in 2..8) {
-    $eightPlayerPrefs += Join-Path $prefsDir "nuggets-isolated-selective-random-p$playerNumber.prefs"
+    $eightPlayerPrefs += Join-Path $prefsDir "fc-isolated-selective-random-p$playerNumber.prefs"
 }
 
 foreach ($required in @($sourcePackage, $sourceInit, $sourceBootstrap, $fafExe, $stockInit, $sourcePrefs)) {
@@ -46,7 +46,7 @@ New-Item -ItemType Directory -Path $testBin -Force | Out-Null
 New-Item -ItemType Directory -Path $testPackage -Force | Out-Null
 
 # Refresh only the repo-local deployment. Nothing under ProgramData is written.
-Copy-Item -LiteralPath $sourceInit -Destination (Join-Path $testBin 'init_nuggets.lua') -Force
+Copy-Item -LiteralPath $sourceInit -Destination (Join-Path $testBin 'init_fclobby.lua') -Force
 Copy-Item -LiteralPath $sourceBootstrap -Destination $testBootstrap -Force
 Copy-Item -LiteralPath (Join-Path $sourcePackage 'games') -Destination $testPackage -Recurse -Force
 Copy-Item -LiteralPath (Join-Path $sourcePackage 'hook') -Destination $testPackage -Recurse -Force
@@ -73,8 +73,8 @@ foreach ($profile in $eightPlayerPrefs) {
     }
 }
 
-Write-Host "Isolated Nuggets deployment prepared at: $testRoot"
-Write-Host 'The installed FAF bin and installed nuggets-lobby package were not modified.'
+Write-Host "Isolated FC deployment prepared at: $testRoot"
+Write-Host 'The installed FAF bin and installed FClobby package were not modified.'
 
 if (-not $PrepareOnly) {
     $windowWidth = if ($Instances -eq 8) { 1280 } elseif ($Instances -eq 4) { 2560 } else { 1706 }
@@ -166,7 +166,7 @@ if (-not $PrepareOnly) {
                 '/nomovie',
                 '/debugLobby',
                 '/log', $playerLog,
-                '/prefs', "nuggets-isolated-selective-random-p$playerNumber.prefs",
+                '/prefs', "fc-isolated-selective-random-p$playerNumber.prefs",
                 '/windowed', "$windowWidth", "$windowHeight",
                 '/position', "$($column * $windowWidth)", "$($row * $windowHeight)",
                 '/joingame', 'UDP', 'localhost:15000', "FightClubP$playerNumber",
@@ -184,7 +184,7 @@ if (-not $PrepareOnly) {
             $column = ($playerNumber - 1) % 4
             $row = [math]::Floor(($playerNumber - 1) / 4)
             $playerLog = Join-Path $testRoot "selective-random-p$playerNumber.log"
-            $playerPrefsName = "nuggets-isolated-selective-random-p$playerNumber.prefs"
+            $playerPrefsName = "fc-isolated-selective-random-p$playerNumber.prefs"
             $playerName = if ($isFightClub) { "FightClubP$playerNumber" } else { "StockP$playerNumber" }
             $playerInit = if ($isFightClub) { $testBootstrap } else { 'init_faf.lua' }
             $playerTeam = if ($playerNumber % 2 -eq 1) { '2' } else { '3' }
