@@ -281,6 +281,37 @@ do
         end
     end
 
+    local function NuggetsFightClubStatusSnapshot(state)
+        local status = {}
+        local mirrors = NuggetsMirrorSlots()
+        for slot = 1, numOpenSlots do
+            local player = gameInfo.PlayerOptions[slot]
+            local preference = player and player.Human and state.preferences[player.PlayerName]
+            if preference then
+                table.insert(status, {
+                    Name = player.PlayerName,
+                    Color = preference.Color,
+                    Slot = preference.Slot,
+                    Mirror = preference.Slot and mirrors[preference.Slot] or nil,
+                    Factions = preference.Factions,
+                })
+            end
+        end
+        return status
+    end
+
+    local function NuggetsPublishFightClubStatus(state)
+        if not lobbyComm:IsHost() then return end
+        state.status = NuggetsFightClubStatusSnapshot(state)
+        local peers = NuggetsEstablishedPeers()
+        for i = 1, table.getn(peers) do
+            local peer = peers[i]
+            if state.fightclub[peer.id] then
+                lobbyComm:SendData(peer.id, { Type = 'NuggetsFightClubStatus', Version = 1, Players = state.status })
+            end
+        end
+    end
+
     local function NuggetsReserveSlot(state, name, requested)
         local previous = state.reservations[name]
         if not requested then
@@ -498,6 +529,7 @@ do
             LOG('NuggetsLobby: stored Fight Club preferences for host ' .. tostring(localPlayerName)
                 .. ' (color=' .. tostring(valid.Color) .. ', slot=' .. tostring(valid.Slot) .. ')')
             NuggetsPublishReservations(state)
+            NuggetsPublishFightClubStatus(state)
             NuggetsApplyFightClubPreferences()
             return true
         end
@@ -516,6 +548,14 @@ do
 
     function NuggetsLobby_FightClubPreferences()
         return NuggetsPeers().preferences
+    end
+
+    function NuggetsLobby_FightClubStatus()
+        local state = NuggetsPeers()
+        if lobbyComm:IsHost() then
+            state.status = NuggetsFightClubStatusSnapshot(state)
+        end
+        return state.status or {}
     end
 
     function NuggetsLobby_FightClubReservations()
@@ -693,6 +733,7 @@ do
                     pcall(function()
                         lobbyComm:SendData(data.SenderID, { Type = 'NuggetsFightClubRequest', Version = 1 })
                     end)
+                    NuggetsPublishFightClubStatus(state)
                 elseif data.SenderID == hostID then
                     NuggetsLobby_SendFightClubPreferences()
                 end
@@ -725,6 +766,7 @@ do
             LOG('NuggetsLobby: received Fight Club preferences for ' .. sender
                 .. ' (color=' .. tostring(valid.Color) .. ', slot=' .. tostring(valid.Slot) .. ')')
             NuggetsPublishReservations(state)
+            NuggetsPublishFightClubStatus(state)
             NuggetsApplyFightClubPreferences()
         end,
     }
@@ -733,6 +775,13 @@ do
         Handle = function(data)
             if lobbyComm:IsHost() or data.SenderID ~= hostID or type(data.Slots) ~= 'table' then return end
             NuggetsPeers().reservationSlots = data.Slots
+        end,
+    }
+
+    MessageHandlers.NuggetsFightClubStatus = {
+        Handle = function(data)
+            if lobbyComm:IsHost() or data.SenderID ~= hostID or type(data.Players) ~= 'table' then return end
+            NuggetsPeers().status = data.Players
         end,
     }
 
@@ -785,6 +834,7 @@ do
                 end
             end
             if GUI and GUI.NuggetsRandomFactionsButton then
+                local enabled = NuggetsLobby_FightClubEnabled()
                 if NuggetsLobby_FightClubEnabled() then
                     GUI.NuggetsRandomFactionsButton:Show()
                     if GUI.NuggetsFightClubArt then GUI.NuggetsFightClubArt:Show() end
@@ -792,6 +842,9 @@ do
                     GUI.NuggetsRandomFactionsButton:Hide()
                     if GUI.NuggetsFightClubArt then GUI.NuggetsFightClubArt:Hide() end
                 end
+                pcall(function()
+                    import('/nuggetslobby/fightclubstatus.lua').SetVisible(enabled)
+                end)
             end
             WaitSeconds(3)
         end
@@ -877,6 +930,14 @@ do
             local artOK, artErr = pcall(NuggetsAddFightClubArt)
             if not artOK then
                 WARN('NuggetsLobby: could not add the Fight Club artwork: ' .. tostring(artErr))
+            end
+            local statusOK, statusErr = pcall(function()
+                local status = import('/nuggetslobby/fightclubstatus.lua')
+                status.Create(GUI)
+                status.SetVisible(NuggetsLobby_FightClubEnabled())
+            end)
+            if not statusOK then
+                WARN('NuggetsLobby: could not add the Fight Club status panel: ' .. tostring(statusErr))
             end
             local resetOK, resetErr = pcall(function()
                 import('/nuggetslobby/selectiverandom.lua').ResetPreferredSlot()
