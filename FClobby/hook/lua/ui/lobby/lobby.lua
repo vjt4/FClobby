@@ -963,10 +963,10 @@ do
         local watermark = UIUtil.CreateText(
             GUI,
             'Forked from and compatible with NuggetsLobby by Nuggets. Includes his minigames.',
-            10,
+            12,
             UIUtil.bodyFont
         )
-        watermark:SetColor('ff9a9a9a')
+        watermark:SetColor('ffffffff')
         LayoutHelpers.Below(watermark, GUI.launchGameButton, 2)
         LayoutHelpers.AtHorizontalCenterIn(watermark, GUI.launchGameButton)
         LayoutHelpers.DepthOverParent(watermark, GUI, 10)
