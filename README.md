@@ -18,7 +18,7 @@ Additions to the Forged Alliance Forever game lobby (the screen when you host or
 
 ## Download
 
-**[NuggetsLobby.zip](https://github.com/Nuggets75/nuggets-lobby/releases/latest/download/NuggetsLobby.zip)**: the latest release, ready to install with `wrapper.exe` included (see [Releases](https://github.com/Nuggets75/nuggets-lobby/releases)). `wrapper.exe` is built from [`nuggets-lobby/source`](nuggets-lobby/source); each release lists its SHA-256.
+**[FCLobby.zip](https://github.com/vjt4/nuggets-lobby/releases/latest/download/FCLobby.zip)**: the latest release, ready to install with `wrapper.exe` included (see [Releases](https://github.com/vjt4/nuggets-lobby/releases)). `wrapper.exe` is built from [`nuggets-lobby/source`](nuggets-lobby/source); each release lists its SHA-256.
 
 ## How it works
 
