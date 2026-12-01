@@ -1,4 +1,4 @@
--- FClobby: Liar's Dice bot. Imported as /fclobby/liarsdice/bot.lua.
+-- NuggetsLobby: Liar's Dice bot. Imported as /fclobby/liarsdice/bot.lua.
 -- Decides a move from what one player can know: their own dice, how many dice are on the
 -- table and the current bid. Also plays for a human whose turn timer runs out.
 --

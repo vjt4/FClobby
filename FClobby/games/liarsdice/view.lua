@@ -1,4 +1,4 @@
--- FClobby: the Liar's Dice table window. Imported as /fclobby/liarsdice/view.lua.
+-- NuggetsLobby: the Liar's Dice table window. Imported as /fclobby/liarsdice/view.lua.
 --
 -- Draws the table you are at from what its host sent (table.lua): seats round the table,
 -- the current bid in the middle, this round's bids and the table's events on the right,
@@ -13,7 +13,7 @@ local Rules = import('/fclobby/liarsdice/rules.lua')
 local Table = import('/fclobby/liarsdice/table.lua')
 
 local ART  = '/fclobby/liarsdice/art/'
-local PREF = 'FCLobby_LiarsDiceWindow_v1'
+local PREF = 'NuggetsLobby_LiarsDiceWindow_v1'
 local C    = UI.COLORS
 local W, H = 940, 650
 
@@ -463,7 +463,7 @@ local function Build(parent)
     ForkThread(function()
         while not IsDestroyed(frameRef) do
             local ok, err = pcall(Render)
-            if not ok then WARN("FCLobby: Liar's Dice window failed: " .. tostring(err)) end
+            if not ok then WARN("NuggetsLobby: Liar's Dice window failed: " .. tostring(err)) end
             WaitSeconds(0.25)
         end
     end)
@@ -1237,7 +1237,7 @@ end
 
 local function SafeRender()
     local ok, err = pcall(Render)
-    if not ok then WARN("FCLobby: Liar's Dice window failed: " .. tostring(err)) end
+    if not ok then WARN("NuggetsLobby: Liar's Dice window failed: " .. tostring(err)) end
 end
 
 --- Opens the window of the table I am at on `layer` (or brings it back).

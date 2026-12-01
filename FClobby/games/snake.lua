@@ -1,8 +1,8 @@
--- FClobby: Snake (singleplayer). Imported as /fclobby/snake.lua.
+-- NuggetsLobby: Snake (singleplayer). Imported as /fclobby/snake.lua.
 --
 -- Arrow keys or WASD steer, Space or Escape pauses. Eat the red food to grow; hitting a
 -- wall or yourself ends the run. The lobby normally keeps the keyboard on its chat box;
--- while a run is going the board borrows it (FCLobby_BorrowKeyboard in the lobby
+-- while a run is going the board borrows it (NuggetsLobby_BorrowKeyboard in the lobby
 -- hook) and gives it back when the run ends, pauses or the window closes.
 -- With "Steer with the mouse" on, the snake turns toward the cursor instead.
 -- Moves on wall-clock time from the board's frame updates (CurrentTime).
@@ -21,8 +21,8 @@ local C = {
     PAD         = 8,
     HEADER      = 30,
     FOOTER      = 26,
-    PREF_BEST   = 'FCLobby_SnakeBest',
-    PREF_MOUSE  = 'FCLobby_SnakeMouse',
+    PREF_BEST   = 'NuggetsLobby_SnakeBest',
+    PREF_MOUSE  = 'NuggetsLobby_SnakeMouse',
     COL_BOARD   = 'ff0a1a2e',
     COL_EMPTY   = 'ff16283a',
     COL_BODY    = 'ff3fae4a',
@@ -171,18 +171,18 @@ local function LobbyFn(name)
 end
 
 local function TakeKeyboard(control)
-    local fn = LobbyFn('FCLobby_BorrowKeyboard')
+    local fn = LobbyFn('NuggetsLobby_BorrowKeyboard')
     if fn then
         local ok, err = pcall(fn, control)
-        if not ok then WARN('FCLobby: Snake could not take the keyboard: ' .. tostring(err)) end
+        if not ok then WARN('NuggetsLobby: Snake could not take the keyboard: ' .. tostring(err)) end
     end
 end
 
 local function GiveKeyboard(control)
-    local fn = LobbyFn('FCLobby_ReturnKeyboard')
+    local fn = LobbyFn('NuggetsLobby_ReturnKeyboard')
     if fn then
         local ok, err = pcall(fn, control)
-        if not ok then WARN('FCLobby: Snake could not return the keyboard: ' .. tostring(err)) end
+        if not ok then WARN('NuggetsLobby: Snake could not return the keyboard: ' .. tostring(err)) end
     end
 end
 
@@ -203,7 +203,7 @@ end
 --- Opens the Snake window on `parent` (the lobby's minigame layer), or returns the open one.
 function Open(parent)
     if win ~= nil and not IsDestroyed(win) then return win end
-    win = Frame.Create(parent, 'Snake', 'FCLobby_SnakeWindow', 420, 520, 300, 390)
+    win = Frame.Create(parent, 'Snake', 'NuggetsLobby_SnakeWindow', 420, 520, 300, 390)
     local client = win:GetClientGroup()
 
     local state = 'ready'      -- ready | running | paused | over
@@ -375,7 +375,7 @@ function Open(parent)
         if now < nextAt then return end
         local ok, err = pcall(Step)
         if not ok then
-            WARN('FCLobby: Snake failed: ' .. tostring(err))
+            WARN('NuggetsLobby: Snake failed: ' .. tostring(err))
             state = 'over'
             GiveKeyboard(board)
             SetStatus('Snake stopped after an error, see the game log.')

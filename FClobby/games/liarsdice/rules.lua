@@ -1,4 +1,4 @@
--- FClobby: Liar's Dice rules. Imported as /fclobby/liarsdice/rules.lua.
+-- NuggetsLobby: Liar's Dice rules. Imported as /fclobby/liarsdice/rules.lua.
 -- No UI and no network: the table host runs these, the tests drive them directly.
 --
 -- Rules (the Liar's Bar rulesets):

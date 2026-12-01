@@ -1,4 +1,4 @@
--- FClobby: Sudoku (singleplayer). Imported as /fclobby/sudoku.lua.
+-- NuggetsLobby: Sudoku (singleplayer). Imported as /fclobby/sudoku.lua.
 --
 -- Click a cell, then a number below the board; right-click a cell (or pick X) to clear
 -- it. Numbers that clash with another in the same row, column or 3x3 box turn red.
@@ -23,7 +23,7 @@ local C = {
     PAD        = 8,
     HEADER     = 30,
     BOX_GAP    = 3,       -- extra space between the 3x3 boxes
-    PREF_BEST  = 'FCLobby_SudokuBest',   -- { Easy = seconds, ... }
+    PREF_BEST  = 'NuggetsLobby_SudokuBest',   -- { Easy = seconds, ... }
     COL_BOARD  = 'ff0a1a2e',
     COL_CELL   = 'ff1c3048',
     COL_PEER   = 'ff24405c',   -- same row, column or box as the selected cell
@@ -206,7 +206,7 @@ end
 --- Opens the Sudoku window on `parent` (the lobby's minigame layer), or returns the open one.
 function Open(parent)
     if win ~= nil and not IsDestroyed(win) then return win end
-    win = Frame.Create(parent, 'Sudoku', 'FCLobby_SudokuWindow', 440, 560, 340, 450)
+    win = Frame.Create(parent, 'Sudoku', 'NuggetsLobby_SudokuWindow', 440, 560, 340, 450)
     local client = win:GetClientGroup()
 
     local level = 2

@@ -1,4 +1,4 @@
--- FClobby: the look of the lobby's game windows (the Minigames window and
+-- NuggetsLobby: the look of the lobby's game windows (the Minigames window and
 -- Liar's Dice). Imported as /fclobby/ui.lua.
 --
 -- Everything is placed at fixed, unscaled positions inside its parent (scaled with the
@@ -268,7 +268,7 @@ end
 
 function PlayCue(cue)
     local ok, err = pcall(function() PlaySound(Sound({ Bank = 'Interface', Cue = cue })) end)
-    if not ok then WARN('FCLobby: sound ' .. tostring(cue) .. ' failed: ' .. tostring(err)) end
+    if not ok then WARN('NuggetsLobby: sound ' .. tostring(cue) .. ' failed: ' .. tostring(err)) end
 end
 
 ----------------------------------------------------------------------------
@@ -306,7 +306,7 @@ local function ClickEvents(control, onClick)
                 if inside and self.enabled and not IsDestroyed(self) then
                     if self.clickCue then PlayCue(self.clickCue) end
                     local ok, err = pcall(onClick, self, event.Modifiers)
-                    if not ok then WARN('FCLobby: button failed: ' .. tostring(err)) end
+                    if not ok then WARN('NuggetsLobby: button failed: ' .. tostring(err)) end
                 end
             end
             dragger.OnCancel = function(d)

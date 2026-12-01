@@ -33,7 +33,7 @@ FAF's files are never modified, so the client's file check still passes and noth
 
 Every entry point is guarded and falls back to FAF's normal behaviour on error. The lobby is not part of the simulation, so these changes cannot desync a game.
 
-Lobby players find each other with a `FCLobbyHello` message. A player on the normal lobby drops it and logs at most two "Unknown message type" warnings per player who runs this lobby. Fight Club preferences and status updates, Minigame messages and Liar's Dice messages only go to players who run FClobby. The host is authoritative for Fight Club color resolution and mirrored-slot reservations.
+Lobby players find each other with the original Nuggets Lobby protocol: `NuggetsLobbyHello`, `NuggetsMinigames` and `NuggetsLiarsDice`. A player on the normal lobby drops the hello and logs at most two "Unknown message type" warnings per player who runs this lobby. Fight Club preferences and status updates only go to players who advertise FClobby's Fight Club protocol. The host is authoritative for Fight Club color resolution and mirrored-slot reservations.
 
 ## Building FClobby.exe
 

@@ -1,4 +1,4 @@
--- FClobby: the Minigames window. Imported as /fclobby/hub.lua.
+-- NuggetsLobby: the Minigames window. Imported as /fclobby/hub.lua.
 --
 -- Three tabs: Liar's Dice (the tables in this lobby: host, join, watch), Challenges (Chess
 -- and Battleship against a player picked from the list) and Solo games. The games
@@ -12,7 +12,7 @@ local LDView   = import('/fclobby/liarsdice/view.lua')
 
 local C    = UI.COLORS
 local ICON = UI.ART
-local PREF = 'FCLobby_MinigamesWindow_v2'
+local PREF = 'NuggetsLobby_MinigamesWindow_v2'
 local W, H = 720, 480
 
 local TABLE_ROWS  = 4
@@ -262,7 +262,7 @@ local function SelectTab(i)
             UI.Show(hub.pages[k], k == i)
         end
         local ok, err = pcall(Render)
-        if not ok then WARN('FCLobby: Minigames window failed: ' .. tostring(err)) end
+        if not ok then WARN('NuggetsLobby: Minigames window failed: ' .. tostring(err)) end
     end
 end
 
@@ -287,7 +287,7 @@ local function Build(parent)
         hub.pages[i] = page
         hub.views[i] = def.build(page)
     end
-    UI.Label(body, 'FClobby', 10, C.faint, UI.FONT, 16, H - 38 - 24, 6)
+    UI.Label(body, 'Nuggets lobby', 10, C.faint, UI.FONT, 16, H - 38 - 24, 6)
 
     local svc = Svc()
     if svc then
@@ -304,7 +304,7 @@ local function Build(parent)
     ForkThread(function()
         while not IsDestroyed(frameRef) do
             local ok, err = pcall(Render)
-            if not ok then WARN('FCLobby: Minigames window failed: ' .. tostring(err)) end
+            if not ok then WARN('NuggetsLobby: Minigames window failed: ' .. tostring(err)) end
             WaitSeconds(1)
         end
     end)

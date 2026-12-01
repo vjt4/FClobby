@@ -1,4 +1,4 @@
--- FClobby: the games of the Minigames window (the window is hub.lua).
+-- NuggetsLobby: the games of the Minigames window (the window is hub.lua).
 -- Imported as /fclobby/minigames.lua (init_fclobby.lua mounts FClobby\games
 -- at /fclobby). Standalone: the Minigames mod does not need to be installed.
 --
@@ -33,7 +33,7 @@ local MOD_MODULES  = MOD_ROOT .. 'modules/'
 local MAIN_FILE    = MOD_ROOT .. 'main.lua'
 local NET_FILE     = MOD_MODULES .. 'net.lua'
 local GAME_FILE    = MOD_MODULES .. 'game.lua'
-local PREF_KEY     = 'FCLobby_Minigames_v1'
+local PREF_KEY     = 'NuggetsLobby_Minigames_v1'
 
 -- The names the mod registers its hotkeys under.
 local ACTION_CHESS     = 'Minigames - Chess'
@@ -59,29 +59,29 @@ local function LobbyFn(name)
 end
 
 local function MyName()
-    local fn = LobbyFn('FCLobby_MyName')
+    local fn = LobbyFn('NuggetsLobby_MyName')
     local name = fn and fn()
     if type(name) == 'string' and name ~= '' then return name end
     return 'You'
 end
 
 local function LobbyGUI()
-    local fn = LobbyFn('FCLobby_GUI')
+    local fn = LobbyFn('NuggetsLobby_GUI')
     return fn and fn() or nil
 end
 
 local function Chat(text)
-    local fn = LobbyFn('FCLobby_Chat')
+    local fn = LobbyFn('NuggetsLobby_Chat')
     if fn then
         local ok = pcall(fn, tostring(text))
         if ok then return end
     end
-    LOG('FCLobby: ' .. tostring(text))
+    LOG('NuggetsLobby: ' .. tostring(text))
 end
 
 -- { { id = peerId, name = playerName }, ... } of the players here who run this lobby
 local function Peers()
-    local fn = LobbyFn('FCLobby_MinigamePeers')
+    local fn = LobbyFn('NuggetsLobby_MinigamePeers')
     local peers = fn and fn()
     if type(peers) == 'table' then return peers end
     return {}
@@ -89,7 +89,7 @@ end
 
 -- names: list of player names, or nil for every player who has the minigames
 local function SendToPeers(payload, names)
-    local fn = LobbyFn('FCLobby_SendMinigames')
+    local fn = LobbyFn('NuggetsLobby_SendMinigames')
     if fn then fn(payload, names) end
 end
 
@@ -183,7 +183,7 @@ local function LobbyLayer()
     local gui = LobbyGUI()
     if not gui or IsDestroyed(gui) then return nil end
     if layerState.gui ~= gui or layerState.layer == nil or IsDestroyed(layerState.layer) then
-        local layer = Group(gui, 'FCMinigamesLayer')
+        local layer = Group(gui, 'NuggetsMinigamesLayer')
         LayoutHelpers.FillParent(layer, gui)
         layer:DisableHitTest()
         layer.GetTopmostDepth = function(self) return GetFrame(0):GetTopmostDepth() end
@@ -205,7 +205,7 @@ end
 local function CallHandler(fn, sender, data)
     local ok, err = pcall(fn, sender, data)
     if not ok then
-        WARN('FCLobby: minigame message handler failed: ' .. tostring(err))
+        WARN('NuggetsLobby: minigame message handler failed: ' .. tostring(err))
     end
 end
 
@@ -389,7 +389,7 @@ local function NotifyOption(s, name)
     if not opt then return end
     for i = 1, table.getn(opt.listeners) do
         local ok, err = pcall(opt.listeners[i], opt)
-        if not ok then WARN('FCLobby: option ' .. name .. ' update failed: ' .. tostring(err)) end
+        if not ok then WARN('NuggetsLobby: option ' .. name .. ' update failed: ' .. tostring(err)) end
     end
 end
 
@@ -416,7 +416,7 @@ local function Session()
     end)
     if not ok then
         s.failed = true
-        WARN('FCLobby: Minigames failed to load: ' .. tostring(err))
+        WARN('NuggetsLobby: Minigames failed to load: ' .. tostring(err))
         Chat('Minigames could not start in the lobby: ' .. tostring(err))
         return nil
     end
@@ -424,10 +424,10 @@ local function Session()
     -- Lag Clicker scores: exchanged with the other players here who run this lobby
     local netOk, netErr = pcall(function() LoadModule(s, NET_FILE).Init() end)
     if not netOk then
-        WARN('FCLobby: Lag Clicker scores unavailable: ' .. tostring(netErr))
+        WARN('NuggetsLobby: Lag Clicker scores unavailable: ' .. tostring(netErr))
     end
 
-    LOG('FCLobby: Minigames loaded for this lobby')
+    LOG('NuggetsLobby: Minigames loaded for this lobby')
     return s
 end
 
@@ -462,7 +462,7 @@ local function RunAction(name, opponent, game)
     local ok, err = pcall(fn, nil)
     s.challengeTo = nil
     if not ok then
-        WARN('FCLobby: ' .. name .. ' failed: ' .. tostring(err))
+        WARN('NuggetsLobby: ' .. name .. ' failed: ' .. tostring(err))
         Chat('Minigames: ' .. name .. ' failed: ' .. tostring(err))
     elseif game ~= nil and not s.challengeSent and not s.printed then
         -- the mod does nothing while its window for that game is open
@@ -502,7 +502,7 @@ local function ToggleLagClicker()
     RaiseLobbyLayer()
     local ok, err = pcall(function() LoadModule(s, GAME_FILE).Toggle() end)
     if not ok then
-        WARN('FCLobby: Lag Clicker failed: ' .. tostring(err))
+        WARN('NuggetsLobby: Lag Clicker failed: ' .. tostring(err))
         Chat('Minigames: Lag Clicker failed: ' .. tostring(err))
     end
 end
@@ -517,7 +517,7 @@ local function OpenLobbyGame(path, label)
     if not layer then return false end
     local ok, err = pcall(function() import(path).Open(layer) end)
     if not ok then
-        WARN('FCLobby: ' .. label .. ' failed: ' .. tostring(err))
+        WARN('NuggetsLobby: ' .. label .. ' failed: ' .. tostring(err))
         Chat('Minigames: ' .. label .. ' failed: ' .. tostring(err))
         return false
     end
@@ -590,7 +590,7 @@ end
 function ToggleMenu(anchor)
     local ok, err = pcall(function() import('/fclobby/hub.lua').Toggle() end)
     if not ok then
-        WARN('FCLobby: Minigames window failed: ' .. tostring(err))
+        WARN('NuggetsLobby: Minigames window failed: ' .. tostring(err))
         Chat('Minigames window failed: ' .. tostring(err))
     end
 end

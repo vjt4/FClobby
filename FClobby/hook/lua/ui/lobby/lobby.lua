@@ -114,14 +114,14 @@ end
 -- FEATURE: minigames in the lobby (the game side is /fclobby/minigames.lua, from
 --          FClobby\games; the lobby needs no mod for it).
 --
---   Players running this lobby find each other with a FCLobbyHello message. Each
+--   Players running this lobby find each other with a NuggetsLobbyHello message. Each
 --   connected player is greeted at most twice; a player on the stock lobby drops it and
 --   logs one "Unknown message type" warning per greeting. Both sides greet, so a missed
 --   greeting is made up by the other side's.
 --   The greeting says whether this lobby's bundled games and Liar's Dice are present.
---   Minigame messages (FCMinigames) go only to players who run this lobby with
+--   Minigame messages (NuggetsMinigames) go only to players who run this lobby with
 --   them; a challenge goes only to the player picked in the Minigames window. Liar's
---   Dice has its own message type (FCLiarsDice) for the players who have it.
+--   Dice has its own message type (NuggetsLiarsDice) for the players who have it.
 
 do
     -- capable[id]   : that player runs this lobby
@@ -156,7 +156,7 @@ do
         local hasMinigames = FCHasMinigames()
         local hasLiarsDice = FCHasLiarsDice()
         local ok, err = pcall(function()
-            lobbyComm:SendData(peerId, { Type = 'FCLobbyHello', Version = 5, Reply = reply, Minigames = hasMinigames, LiarsDice = hasLiarsDice, FightClub = true })
+            lobbyComm:SendData(peerId, { Type = 'NuggetsLobbyHello', Version = 5, Reply = reply, Minigames = hasMinigames, LiarsDice = hasLiarsDice, FightClub = true })
         end)
         if not ok then
             WARN('FCLobby: hello to ' .. tostring(peerId) .. ' failed: ' .. tostring(err))
@@ -616,7 +616,7 @@ do
 
     --- { { id = peerId, name = playerName }, ... } of connected players who run this
     --- lobby with its bundled games
-    function FCLobby_MinigamePeers()
+    function NuggetsLobby_MinigamePeers()
         local state = FCPeers()
         local list = {}
         local peers = FCEstablishedPeers()
@@ -631,7 +631,7 @@ do
 
     --- { { id = peerId, name = playerName }, ... } of connected players who run this
     --- lobby with Liar's Dice
-    function FCLobby_LiarsDicePeers()
+    function NuggetsLobby_LiarsDicePeers()
         local state = FCPeers()
         local list = {}
         local peers = FCEstablishedPeers()
@@ -645,8 +645,8 @@ do
     end
 
     --- Sends a Liar's Dice message to the players named in `names` (a list), or to every
-    --- player from FCLobby_LiarsDicePeers when `names` is nil.
-    function FCLobby_SendLiarsDice(payload, names)
+    --- player from NuggetsLobby_LiarsDicePeers when `names` is nil.
+    function NuggetsLobby_SendLiarsDice(payload, names)
         local wanted = nil
         if names ~= nil then
             wanted = {}
@@ -654,12 +654,12 @@ do
                 wanted[names[i]] = true
             end
         end
-        local peers = FCLobby_LiarsDicePeers()
+        local peers = NuggetsLobby_LiarsDicePeers()
         for i = 1, table.getn(peers) do
             local peerId = peers[i].id
             if wanted == nil or wanted[peers[i].name] then
                 local ok, err = pcall(function()
-                    lobbyComm:SendData(peerId, { Type = 'FCLiarsDice', Payload = payload })
+                    lobbyComm:SendData(peerId, { Type = 'NuggetsLiarsDice', Payload = payload })
                 end)
                 if not ok then
                     WARN("FCLobby: Liar's Dice message to " .. tostring(peerId) .. ' failed: ' .. tostring(err))
@@ -669,8 +669,8 @@ do
     end
 
     --- Sends a minigame message to the players named in `names` (a list), or to every
-    --- player from FCLobby_MinigamePeers when `names` is nil.
-    function FCLobby_SendMinigames(payload, names)
+    --- player from NuggetsLobby_MinigamePeers when `names` is nil.
+    function NuggetsLobby_SendMinigames(payload, names)
         local wanted = nil
         if names ~= nil then
             wanted = {}
@@ -678,12 +678,12 @@ do
                 wanted[names[i]] = true
             end
         end
-        local peers = FCLobby_MinigamePeers()
+        local peers = NuggetsLobby_MinigamePeers()
         for i = 1, table.getn(peers) do
             local peerId = peers[i].id
             if wanted == nil or wanted[peers[i].name] then
                 local ok, err = pcall(function()
-                    lobbyComm:SendData(peerId, { Type = 'FCMinigames', Payload = payload })
+                    lobbyComm:SendData(peerId, { Type = 'NuggetsMinigames', Payload = payload })
                 end)
                 if not ok then
                     WARN('FCLobby: minigame message to ' .. tostring(peerId) .. ' failed: ' .. tostring(err))
@@ -692,8 +692,9 @@ do
         end
     end
 
-    function FCLobby_MyName() return localPlayerName end
-    function FCLobby_GUI() return GUI end
+    function NuggetsLobby_MyName() return localPlayerName end
+    function NuggetsLobby_GUI() return GUI end
+    function FCLobby_GUI() return NuggetsLobby_GUI() end
     function FCLobby_MaxPlayerSlots()
         return LobbyComm.maxPlayerSlots
     end
@@ -709,7 +710,7 @@ do
         end
         return availability
     end
-    function FCLobby_Chat(text) AddChatText(text) end
+    function NuggetsLobby_Chat(text) AddChatText(text) end
 
     -- The lobby keeps the keyboard on its chat box: when the box loses it, it takes it
     -- straight back, so in-game hotkeys cannot fire in the lobby. Snake lends it for a
@@ -725,7 +726,7 @@ do
         return FCKeyboard
     end
 
-    function FCLobby_BorrowKeyboard(control)
+    function NuggetsLobby_BorrowKeyboard(control)
         local state = FCKeyboardState()
         if state.chat == nil or IsDestroyed(state.chat) or control == nil or IsDestroyed(control) then
             return false
@@ -740,7 +741,7 @@ do
         return true
     end
 
-    function FCLobby_ReturnKeyboard(control)
+    function NuggetsLobby_ReturnKeyboard(control)
         local state = FCKeyboardState()
         if state.control == nil or state.control ~= control then return end
         state.control = nil
@@ -761,7 +762,7 @@ do
         return FindNameForID(data.SenderID)
     end
 
-    MessageHandlers.FCLobbyHello = {
+    MessageHandlers.NuggetsLobbyHello = {
         Handle = function(data)
             local state = FCPeers()
             state.capable[data.SenderID] = true
@@ -828,7 +829,7 @@ do
         end,
     }
 
-    MessageHandlers.FCMinigames = {
+    MessageHandlers.NuggetsMinigames = {
         Handle = function(data)
             local state = FCPeers()
             state.capable[data.SenderID] = true
@@ -844,7 +845,7 @@ do
         end,
     }
 
-    MessageHandlers.FCLiarsDice = {
+    MessageHandlers.NuggetsLiarsDice = {
         Handle = function(data)
             local state = FCPeers()
             state.capable[data.SenderID] = true
@@ -907,7 +908,7 @@ do
                 AddChatText('Minigames window failed: ' .. tostring(err))
             end
         end
-        GUI.FCMinigamesButton = btn
+        GUI.NuggetsMinigamesButton = btn
     end
 
     local function FCToggleFightClub()
@@ -922,7 +923,7 @@ do
 
     local function FCAddRandomFactionsButton()
         if not GUI or not GUI.panel or not GUI.LobbyOptions then return end
-        local anchor = GUI.FCMinigamesButton or GUI.LobbyOptions
+        local anchor = GUI.NuggetsMinigamesButton or GUI.LobbyOptions
         local btn = UIUtil.CreateButtonWithDropshadow(GUI.panel, '/BUTTON/medium/', 'FClobby')
         LayoutHelpers.LeftOf(btn, anchor, -10)
         btn.OnClick = function(self, modifiers)

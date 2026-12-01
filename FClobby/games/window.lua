@@ -1,4 +1,4 @@
--- FClobby: the window frame of the lobby's own games (Snake, Sudoku).
+-- NuggetsLobby: the window frame of the lobby's own games (Snake, Sudoku).
 -- Imported as /fclobby/window.lua. Same panel textures, title font and drag
 -- handles as the Minigames mod's windows, so all games in the lobby look alike.
 

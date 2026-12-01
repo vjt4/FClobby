@@ -1,10 +1,10 @@
--- FClobby: Liar's Dice tables. Imported as /fclobby/liarsdice/table.lua.
+-- NuggetsLobby: Liar's Dice tables. Imported as /fclobby/liarsdice/table.lua.
 --
 -- One player hosts a table; the others play or watch through the host. The host's copy
 -- runs the game (rules.lua) and sends every member what they may see: the table, and
 -- their own dice. Other players' dice never leave the host before they are revealed.
 --
--- Messages (lobby message type FCLiarsDice, field t; every message carries v and,
+-- Messages (lobby message type NuggetsLiarsDice, field t; every message carries v and,
 -- except list, the table id tid):
 --   host -> every player here with this lobby
 --     table   announcement: phase, seated names, settings. Every 5 s, and soon after a change.
@@ -298,7 +298,7 @@ function Service.Me(self) return self.env.me() end
 function Service.Send(self, payload, names)
     local ok, err = pcall(self.env.send, payload, names)
     if not ok then
-        WARN('FCLobby: Liar\'s Dice message failed: ' .. tostring(err))
+        WARN('NuggetsLobby: Liar\'s Dice message failed: ' .. tostring(err))
     end
 end
 
@@ -328,7 +328,7 @@ function Service.Notify(self, what)
     for key, fn in self.listeners do table.insert(list, fn) end
     for i = 1, table.getn(list) do
         local ok, err = pcall(list[i], self, what)
-        if not ok then WARN('FCLobby: Liar\'s Dice window update failed: ' .. tostring(err)) end
+        if not ok then WARN('NuggetsLobby: Liar\'s Dice window update failed: ' .. tostring(err)) end
     end
 end
 
@@ -537,7 +537,7 @@ function Service.AutoMove(self, H, seat, timedOut)
     local view = { settings = g.settings, dice = hand, total = Rules.TotalDice(g), bid = g.bid }
     local ok, move = pcall(Bot.Decide, view, self.rand)
     if not ok or type(move) ~= 'table' then
-        WARN('FCLobby: Liar\'s Dice bot failed: ' .. tostring(move))
+        WARN('NuggetsLobby: Liar\'s Dice bot failed: ' .. tostring(move))
         move = nil
     end
     local done = false
@@ -553,7 +553,7 @@ function Service.AutoMove(self, H, seat, timedOut)
         done = Rules.Act(g, seat, move)
     end
     if not done then
-        WARN('FCLobby: Liar\'s Dice found no move for seat ' .. tostring(seat))
+        WARN('NuggetsLobby: Liar\'s Dice found no move for seat ' .. tostring(seat))
         return
     end
     local last = g.history[table.getn(g.history)]
@@ -1243,31 +1243,31 @@ local function LobbyCall(name, a, b)
     if fn == nil then return nil end
     local ok, result = pcall(fn, a, b)
     if ok then return result end
-    WARN('FCLobby: ' .. name .. ' failed: ' .. tostring(result))
+    WARN('NuggetsLobby: ' .. name .. ' failed: ' .. tostring(result))
     return nil
 end
 
-local PREF_SETTINGS = 'FCLobby_LiarsDice_v1'
+local PREF_SETTINGS = 'NuggetsLobby_LiarsDice_v1'
 
 local function LobbyEnv()
     local Prefs = import('/lua/user/prefs.lua')
     local seed = CurrentTime() * 1000 + math.random(1, 1000000)
     return {
         me = function()
-            local name = LobbyCall('FCLobby_MyName')
+            local name = LobbyCall('NuggetsLobby_MyName')
             if type(name) == 'string' and name ~= '' then return name end
             return 'You'
         end,
         peers = function()
-            local list = LobbyCall('FCLobby_LiarsDicePeers') or {}
+            local list = LobbyCall('NuggetsLobby_LiarsDicePeers') or {}
             local names = {}
             for i = 1, table.getn(list) do table.insert(names, list[i].name) end
             return names
         end,
-        send = function(payload, names) LobbyCall('FCLobby_SendLiarsDice', payload, names) end,
+        send = function(payload, names) LobbyCall('NuggetsLobby_SendLiarsDice', payload, names) end,
         now = function() return CurrentTime() end,
         seed = seed,
-        chat = function(text) LobbyCall('FCLobby_Chat', text) end,
+        chat = function(text) LobbyCall('NuggetsLobby_Chat', text) end,
         loadSettings = function() return Prefs.GetFromCurrentProfile(PREF_SETTINGS) end,
         saveSettings = function(s)
             Prefs.SetToCurrentProfile(PREF_SETTINGS, s)
@@ -1282,7 +1282,7 @@ local current = { gui = nil, svc = nil }
 --- starts it; it stops when the lobby closes.
 function Get()
     -- the lobby sets GUI to false once it is gone
-    local gui = LobbyCall('FCLobby_GUI')
+    local gui = LobbyCall('NuggetsLobby_GUI')
     if not gui or IsDestroyed(gui) then return nil end
     if current.gui == gui and current.svc then return current.svc end
     local svc = NewService(LobbyEnv())
@@ -1290,12 +1290,12 @@ function Get()
     ForkThread(function()
         while current.svc == svc and not IsDestroyed(gui) do
             local ok, err = pcall(svc.Tick, svc)
-            if not ok then WARN('FCLobby: Liar\'s Dice tick failed: ' .. tostring(err)) end
+            if not ok then WARN('NuggetsLobby: Liar\'s Dice tick failed: ' .. tostring(err)) end
             WaitSeconds(0.1)
         end
     end)
     svc:RequestTables()
-    LOG("FCLobby: Liar's Dice started for this lobby")
+    LOG("NuggetsLobby: Liar's Dice started for this lobby")
     return svc
 end
 
