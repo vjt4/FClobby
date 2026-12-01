@@ -255,6 +255,16 @@ do
 
     function NuggetsLobby_MyName() return localPlayerName end
     function NuggetsLobby_GUI() return GUI end
+    function NuggetsLobby_MaxPlayerSlots()
+        return LobbyComm.maxPlayerSlots
+    end
+    function NuggetsLobby_SlotAvailability()
+        local availability = {}
+        for slot = 1, LobbyComm.maxPlayerSlots do
+            availability[slot] = slot <= numOpenSlots and not gameInfo.ClosedSlots[slot]
+        end
+        return availability
+    end
     function NuggetsLobby_Chat(text) AddChatText(text) end
 
     -- The lobby keeps the keyboard on its chat box: when the box loses it, it takes it
@@ -388,6 +398,43 @@ do
         GUI.NuggetsMinigamesButton = btn
     end
 
+    local function NuggetsAddRandomFactionsButton()
+        if not GUI or not GUI.panel or not GUI.LobbyOptions then return end
+        local anchor = GUI.NuggetsMinigamesButton or GUI.LobbyOptions
+        local btn = UIUtil.CreateButtonWithDropshadow(GUI.panel, '/BUTTON/medium/', 'Fight Club Lobby')
+        LayoutHelpers.LeftOf(btn, anchor, -10)
+        btn.OnClick = function(self, modifiers)
+            local ok, err = pcall(function()
+                import('/nuggetslobby/selectiverandom.lua').Toggle()
+            end)
+            if not ok then
+                WARN('NuggetsLobby: Random Factions window failed: ' .. tostring(err))
+                AddChatText('Random Factions window failed: ' .. tostring(err))
+            end
+        end
+        GUI.NuggetsRandomFactionsButton = btn
+    end
+
+    local function NuggetsAddFightClubArt()
+        if not GUI or not GUI.panel or not GUI.panelWideLeft then return end
+        local art = Bitmap(GUI, '/nuggetslobby/art/fight_club_lobby.png')
+        local margin = LayoutHelpers.ScaleNumber(20)
+        local maximum = LayoutHelpers.ScaleNumber(420)
+        art.Width:Set(function()
+            return math.min(maximum, math.max(0, GUI.panel.Left() - GUI.Left() - 2 * margin))
+        end)
+        art.Height:Set(art.Width)
+        art.Left:Set(function()
+            return GUI.Left() + math.floor((GUI.panel.Left() - GUI.Left() - art.Width()) / 2)
+        end)
+        art.Top:Set(function()
+            return GUI.panel.Top() + math.floor((GUI.panel.Height() - art.Height()) / 2)
+        end)
+        LayoutHelpers.DepthOverParent(art, GUI.panelWideLeft, 1)
+        art:DisableHitTest()
+        GUI.NuggetsFightClubArt = art
+    end
+
     local oldCreateUI = CreateUI
     if type(oldCreateUI) == 'function' then
         CreateUI = function(maxPlayers)
@@ -395,6 +442,14 @@ do
             local ok, err = pcall(NuggetsAddMinigamesButton)
             if not ok then
                 WARN('NuggetsLobby: could not add the Minigames button: ' .. tostring(err))
+            end
+            local randomOK, randomErr = pcall(NuggetsAddRandomFactionsButton)
+            if not randomOK then
+                WARN('NuggetsLobby: could not add the Random Factions button: ' .. tostring(randomErr))
+            end
+            local artOK, artErr = pcall(NuggetsAddFightClubArt)
+            if not artOK then
+                WARN('NuggetsLobby: could not add the Fight Club artwork: ' .. tostring(artErr))
             end
             ForkThread(NuggetsDiscover, GUI)
         end
