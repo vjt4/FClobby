@@ -76,6 +76,16 @@ foreach ($profile in $eightPlayerPrefs) {
 Write-Host "Isolated FC deployment prepared at: $testRoot"
 Write-Host 'The installed FAF bin and installed FClobby package were not modified.'
 
+function Get-DisplayedRating([int]$PlayerNumber, [int]$PlayerCount) {
+    if ($PlayerCount -le 1) { return 1000 }
+    return [int][math]::Round(1000 + (($PlayerNumber - 1) * 700 / ($PlayerCount - 1)))
+}
+
+function Get-RatingMean([int]$PlayerNumber, [int]$PlayerCount) {
+    # FAF displays conservative rating: mean - 3 * deviation.
+    return (Get-DisplayedRating $PlayerNumber $PlayerCount) + 300
+}
+
 if (-not $PrepareOnly) {
     $windowWidth = if ($Instances -eq 8) { 1280 } elseif ($Instances -eq 4) { 2560 } else { 1706 }
     $windowHeight = if ($Instances -eq 4) { 1080 } else { 1080 }
@@ -83,12 +93,9 @@ if (-not $PrepareOnly) {
         '/init', $testBootstrap,
         '/nobugreport',
         '/nomovie',
-        '/debugLobby'
-    )
-    if ($Instances -eq 8) {
-        $arguments += @('/mean', '1300', '/deviation', '100')
-    }
-    $arguments += @(
+        '/debugLobby',
+        '/mean', "$(Get-RatingMean 1 $Instances)",
+        '/deviation', '100',
         '/showlog',
         '/log', $testLog,
         '/prefs', $testPrefsName,
@@ -98,7 +105,6 @@ if (-not $PrepareOnly) {
         '/maps/setons_clutch_-_faf_version.v0004/setons_clutch_-_faf_version_scenario.lua'
     )
     if ($Instances -eq 8) {
-        # FAF displays conservative rating (mean - 3 * deviation): 1300 - 300 = 1000.
         $arguments += @('/startspot', '1', '/UEF', '/team', '2')
     }
 
@@ -112,6 +118,8 @@ if (-not $PrepareOnly) {
             '/nobugreport',
             '/nomovie',
             '/debugLobby',
+            '/mean', "$(Get-RatingMean 2 $Instances)",
+            '/deviation', '100',
             '/log', $clientLog,
             '/prefs', $clientPrefsName,
             '/windowed', '1706', '1080',
@@ -129,6 +137,8 @@ if (-not $PrepareOnly) {
             '/nobugreport',
             '/nomovie',
             '/debugLobby',
+            '/mean', "$(Get-RatingMean 2 $Instances)",
+            '/deviation', '100',
             '/log', $clientLog,
             '/prefs', $clientPrefsName,
             '/windowed', '1706', '1080',
@@ -144,6 +154,8 @@ if (-not $PrepareOnly) {
             '/nobugreport',
             '/nomovie',
             '/debugLobby',
+            '/mean', "$(Get-RatingMean 3 $Instances)",
+            '/deviation', '100',
             '/log', $stockClientLog,
             '/prefs', $stockClientPrefsName,
             '/windowed', '1706', '1080',
@@ -165,6 +177,8 @@ if (-not $PrepareOnly) {
                 '/nobugreport',
                 '/nomovie',
                 '/debugLobby',
+                '/mean', "$(Get-RatingMean $playerNumber $Instances)",
+                '/deviation', '100',
                 '/log', $playerLog,
                 '/prefs', "fc-isolated-selective-random-p$playerNumber.prefs",
                 '/windowed', "$windowWidth", "$windowHeight",
@@ -188,14 +202,12 @@ if (-not $PrepareOnly) {
             $playerName = if ($isFightClub) { "FightClubP$playerNumber" } else { "StockP$playerNumber" }
             $playerInit = if ($isFightClub) { $testBootstrap } else { 'init_faf.lua' }
             $playerTeam = if ($playerNumber % 2 -eq 1) { '2' } else { '3' }
-            $displayedRating = 900 + 100 * $playerNumber
-            $playerMean = $displayedRating + 300
             $playerArguments = @(
                 '/init', $playerInit,
                 '/nobugreport',
                 '/nomovie',
                 '/debugLobby',
-                '/mean', "$playerMean",
+                '/mean', "$(Get-RatingMean $playerNumber $Instances)",
                 '/deviation', '100',
                 '/log', $playerLog,
                 '/prefs', $playerPrefsName,

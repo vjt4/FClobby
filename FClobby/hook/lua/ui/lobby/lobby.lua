@@ -958,6 +958,21 @@ do
         if FCLobby_FightClubEnabled() then art:Show() else art:Hide() end
     end
 
+    local function FCAddAttributionWatermark()
+        if not GUI or not GUI.launchGameButton then return end
+        local watermark = UIUtil.CreateText(
+            GUI,
+            'Forked from and compatible with NuggetsLobby by Nuggets. Includes his minigames.',
+            10,
+            UIUtil.bodyFont
+        )
+        watermark:SetColor('ff9a9a9a')
+        LayoutHelpers.Below(watermark, GUI.launchGameButton, 2)
+        LayoutHelpers.AtHorizontalCenterIn(watermark, GUI.launchGameButton)
+        LayoutHelpers.DepthOverParent(watermark, GUI, 10)
+        GUI.FCAttributionWatermark = watermark
+    end
+
     local oldCreateUI = CreateUI
     if type(oldCreateUI) == 'function' then
         CreateUI = function(maxPlayers)
@@ -973,6 +988,10 @@ do
             local artOK, artErr = pcall(FCAddFightClubArt)
             if not artOK then
                 WARN('FCLobby: could not add the Fight Club artwork: ' .. tostring(artErr))
+            end
+            local attributionOK, attributionErr = pcall(FCAddAttributionWatermark)
+            if not attributionOK then
+                WARN('FCLobby: could not add the attribution watermark: ' .. tostring(attributionErr))
             end
             local statusOK, statusErr = pcall(function()
                 local status = import('/fclobby/fightclubstatus.lua')

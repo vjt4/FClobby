@@ -1,3 +1,5 @@
+Compatible with Nuggets Lobby minigames
+
 # FClobby
 
 Additions to the Forged Alliance Forever game lobby (the screen when you host or join a game), running on top of FAF's own lobby. Players on the normal lobby need nothing and notice nothing: the changes only affect what your lobby shows, and the game itself is identical for everyone.
