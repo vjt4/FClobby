@@ -3,6 +3,14 @@
 Additions to the Forged Alliance Forever game lobby (the screen when you host or join a game), running on top of FAF's own lobby. Players on the normal lobby need nothing and notice nothing: the changes only affect what your lobby shows, and the game itself is identical for everyone.
 
 - **Lobby options of inactive mods are hidden.** FAF lists the options of every installed mod; this shows only those of the sim mods the host enabled and your own UI mods.
+- **Fight Club Lobby** provides shared lobby preferences for hosts and clients running Nuggets Lobby:
+  - Open it with the **Fight Club Lobby** button or by clicking the Fight Club artwork.
+  - Choose and save a preferred color. Fight Club preferences take priority over native lobby color selections and are enforced again when the host launches the game.
+  - Choose a preferred mirrored slot pair for the current lobby. Slot choices are never saved between games. Reservations are first come, first served and only affect **Optimal balance mirrored (Revealed)**; they never move players around while the lobby is open.
+  - Preferred slots preserve the matchups produced by FAF's optimal mirrored balance. A matched pair moves together, so when both matched players requested different pairs, the earlier reservation takes priority.
+  - Select and share which factions should be included in your personal Random pool. The faction pool and preferred color are saved for later lobbies. Launch-time selective-random resolution is not implemented yet.
+  - An always-visible, dynamically sized status panel lists every Fight Club player, their preferred-color swatch, reserved mirrored slot pair and Random faction initials (`U`, `C`, `A`, `S`).
+  - A Fight Club client joining a normal host has all Fight Club controls hidden. Normal clients can join a Fight Club host and continue using the stock lobby.
 - **Minigames window** (button left of Settings), standalone, no mod needed:
   - **Liar's Dice** for 2 to 8 players at tables anyone here can host, join or watch. The rules are the Traditional and Basic modes of Liar's Bar: stars (ones) are wild, Spot on, lives or dice, turn timer, and bots.
   - **Challenges:** Chess and Battleship against a player you pick.
@@ -23,7 +31,7 @@ FAF's files are never modified, so the client's file check still passes and noth
 
 Every entry point is guarded and falls back to FAF's normal behaviour on error. The lobby is not part of the simulation, so these changes cannot desync a game.
 
-Lobby players find each other with a `NuggetsLobbyHello` message. A player on the normal lobby drops it and logs at most two "Unknown message type" warnings per player who runs this lobby. Minigame and Liar's Dice messages only go to players who run it.
+Lobby players find each other with a `NuggetsLobbyHello` message. A player on the normal lobby drops it and logs at most two "Unknown message type" warnings per player who runs this lobby. Fight Club preferences and status updates, Minigame messages and Liar's Dice messages only go to players who run Nuggets Lobby. The host is authoritative for Fight Club color resolution and mirrored-slot reservations.
 
 ## Building wrapper.exe
 
@@ -59,6 +67,8 @@ nuggets-lobby/
   hook/lua/ui/dialogs/mapselect.lua
   games/
     hub.lua                      the Minigames window
+    selectiverandom.lua          Fight Club preference window
+    fightclubstatus.lua          shared Fight Club status panel
     ui.lua                       shared look of the windows; art/ has the icons
     liarsdice/                   rules, bots, tables and networking, the table window, art
     snake.lua, sudoku.lua, window.lua
