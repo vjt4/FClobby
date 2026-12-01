@@ -13,10 +13,11 @@ local C = UI.COLORS
 local PREF_WINDOW = 'NuggetsLobby_RandomFactionsWindow_v1'
 local PREF_POOL   = 'NuggetsLobby_RandomFactionsPool_v1'
 local PREF_COLOR  = 'NuggetsLobby_PreferredColor_v1'
-local PREF_SLOT   = 'NuggetsLobby_PreferredSlot_v1'
 local WIDTH       = 390
 
 local panel = nil
+local PublishPreferences
+local sessionPreferredSlot = nil
 
 local function Factions()
     local result = {}
@@ -50,6 +51,7 @@ local function SavePool(pool, factions)
         saved[key] = pool[key] ~= false
     end
     Prefs.SetToCurrentProfile(PREF_POOL, saved)
+    if PublishPreferences then PublishPreferences() end
 end
 
 local function IncludedCount(pool, factions)
@@ -70,12 +72,18 @@ end
 
 local function SavePreferredColor(color)
     Prefs.SetToCurrentProfile(PREF_COLOR, color or 0)
+    if PublishPreferences then PublishPreferences() end
 end
 
 local function LobbyFunction(name)
     local modules = rawget(_G, '__modules')
     local lobby = modules and modules['/lua/ui/lobby/lobby.lua']
     return lobby and rawget(lobby, name) or nil
+end
+
+PublishPreferences = function()
+    local send = LobbyFunction('NuggetsLobby_SendFightClubPreferences')
+    if send then send(GetPreferences()) end
 end
 
 local function MaxPlayerSlots()
@@ -96,13 +104,14 @@ local function SlotAvailability(maxSlots)
 end
 
 local function LoadPreferredSlot(maxSlots)
-    local slot = tonumber(Prefs.GetFromCurrentProfile(PREF_SLOT))
+    local slot = tonumber(sessionPreferredSlot)
     if slot and slot >= 1 and slot <= maxSlots then return math.floor(slot) end
     return nil
 end
 
 local function SavePreferredSlot(slot)
-    Prefs.SetToCurrentProfile(PREF_SLOT, slot or 0)
+    sessionPreferredSlot = slot
+    if PublishPreferences then PublishPreferences() end
 end
 
 local function DrawPreferredColor()
@@ -139,8 +148,10 @@ local function RefreshSlotAvailability()
     if not panel then return end
     panel.slotAvailability = SlotAvailability(panel.maxSlots)
     if panel.preferredSlot and not panel.slotAvailability[panel.preferredSlot] then
-        panel.preferredSlot = nil
-        SavePreferredSlot(nil)
+        local getReserved = LobbyFunction('NuggetsLobby_MyReservedSlot')
+        local reserved = getReserved and getReserved() or nil
+        panel.preferredSlot = reserved
+        SavePreferredSlot(reserved)
     end
     for slot = 1, table.getn(panel.slotButtons) do
         panel.slotButtons[slot]:SetEnabled(panel.slotAvailability[slot])
@@ -307,6 +318,21 @@ end
 --- The local player's preferred map slot, or nil for no preference.
 function GetPreferredSlot()
     return LoadPreferredSlot(MaxPlayerSlots())
+end
+
+--- Slot reservations last only for the current lobby and are never written to prefs.
+function ResetPreferredSlot()
+    sessionPreferredSlot = nil
+end
+
+--- Complete local preference payload for the Fight Club host.
+function GetPreferences()
+    return {
+        Version = 1,
+        Factions = GetPool(),
+        Color = GetPreferredColor(),
+        Slot = GetPreferredSlot(),
+    }
 end
 
 function IsOpen()

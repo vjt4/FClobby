@@ -127,12 +127,13 @@ do
     -- capable[id]   : that player runs this lobby
     -- minigames[id] : ... with the bundled games present (they said so in their greeting)
     -- liarsdice[id] : ... with Liar's Dice
-    local NuggetsPeerState = { comm = nil, capable = {}, minigames = {}, liarsdice = {}, tries = {} }
+    -- fightclub[id] : ... with the Fight Club preference protocol
+    local NuggetsPeerState = { comm = nil, capable = {}, minigames = {}, liarsdice = {}, fightclub = {}, preferences = {}, reservations = {}, reservationOrder = {}, tries = {} }
 
     -- reset for every new lobby connection
     local function NuggetsPeers()
         if NuggetsPeerState.comm ~= lobbyComm then
-            NuggetsPeerState = { comm = lobbyComm, capable = {}, minigames = {}, liarsdice = {}, tries = {} }
+            NuggetsPeerState = { comm = lobbyComm, capable = {}, minigames = {}, liarsdice = {}, fightclub = {}, preferences = {}, reservations = {}, reservationOrder = {}, tries = {} }
         end
         return NuggetsPeerState
     end
@@ -155,7 +156,7 @@ do
         local hasMinigames = NuggetsHasMinigames()
         local hasLiarsDice = NuggetsHasLiarsDice()
         local ok, err = pcall(function()
-            lobbyComm:SendData(peerId, { Type = 'NuggetsLobbyHello', Version = 4, Reply = reply, Minigames = hasMinigames, LiarsDice = hasLiarsDice })
+            lobbyComm:SendData(peerId, { Type = 'NuggetsLobbyHello', Version = 5, Reply = reply, Minigames = hasMinigames, LiarsDice = hasLiarsDice, FightClub = true })
         end)
         if not ok then
             WARN('NuggetsLobby: hello to ' .. tostring(peerId) .. ' failed: ' .. tostring(err))
@@ -173,6 +174,361 @@ do
             end
         end
         return list
+    end
+
+    local function NuggetsValidateFightClubPreferences(payload)
+        if type(payload) ~= 'table' then return nil end
+        local valid = { Version = 1, Factions = {}, Color = nil, Slot = nil }
+        local included = 0
+        local factions = payload.Factions
+        if type(factions) == 'table' then
+            for _, faction in FactionData.Factions do
+                local key = string.lower(faction.Key)
+                if factions[key] == true then
+                    valid.Factions[key] = true
+                    included = included + 1
+                end
+            end
+        end
+        if included == 0 then return nil end
+        local color = tonumber(payload.Color)
+        if color and color >= 1 and color <= table.getn(gameColors.PlayerColors) then
+            valid.Color = math.floor(color)
+        end
+        local slot = tonumber(payload.Slot)
+        if slot and slot >= 1 and slot <= LobbyComm.maxPlayerSlots then
+            slot = math.floor(slot)
+            if slot <= numOpenSlots and not gameInfo.ClosedSlots[slot] then valid.Slot = slot end
+        end
+        return valid
+    end
+
+    local function NuggetsCurrentFightClubPreferences()
+        local ok, preferences = pcall(function()
+            return import('/nuggetslobby/selectiverandom.lua').GetPreferences()
+        end)
+        if ok then return preferences end
+        WARN('NuggetsLobby: could not read Fight Club preferences: ' .. tostring(preferences))
+        return nil
+    end
+
+    local function NuggetsMirrorSlots()
+        local groups = {}
+        local groupKeys = {}
+        local autoTeams = gameInfo.GameOptions.AutoTeams
+        for slot = 1, numOpenSlots do
+            if not gameInfo.ClosedSlots[slot] then
+                local team
+                if autoTeams == 'pvsi' then
+                    team = math.mod(slot, 2) ~= 0 and 2 or 3
+                elseif autoTeams == 'manual' then
+                    team = gameInfo.AutoTeams[slot]
+                elseif autoTeams == 'lvsr' and GUI.mapView.startPositions[slot] then
+                    local middle = GUI.mapView.Left() + GUI.mapView.Width() / 2
+                    team = GUI.mapView.startPositions[slot].Left() < middle and 2 or 3
+                elseif autoTeams == 'tvsb' and GUI.mapView.startPositions[slot] then
+                    local middle = GUI.mapView.Top() + GUI.mapView.Height() / 2
+                    team = GUI.mapView.startPositions[slot].Top() < middle and 2 or 3
+                else
+                    local player = gameInfo.PlayerOptions[slot]
+                    team = player and player.Team
+                end
+                if team then
+                    if not groups[team] then
+                        groups[team] = {}
+                        table.insert(groupKeys, team)
+                    end
+                    table.insert(groups[team], slot)
+                end
+            end
+        end
+        if table.getn(groupKeys) ~= 2 then return {} end
+        local left = groups[groupKeys[1]]
+        local right = groups[groupKeys[2]]
+        if table.getn(left) ~= table.getn(right) then return {} end
+        local mirrors = {}
+        for i = 1, table.getn(left) do
+            mirrors[left[i]] = right[i]
+            mirrors[right[i]] = left[i]
+        end
+        return mirrors
+    end
+
+    local function NuggetsReservationSnapshot(state)
+        local slots = {}
+        local mirrors = NuggetsMirrorSlots()
+        for i = 1, table.getn(state.reservationOrder) do
+            local name = state.reservationOrder[i]
+            local requested = state.reservations[name]
+            local mirror = mirrors[requested]
+            if mirror and not slots[requested] and not slots[mirror] then
+                slots[requested] = name
+                slots[mirror] = name
+            end
+        end
+        return slots
+    end
+
+    local function NuggetsPublishReservations(state)
+        if not lobbyComm:IsHost() then return end
+        local payload = NuggetsReservationSnapshot(state)
+        local peers = NuggetsEstablishedPeers()
+        for i = 1, table.getn(peers) do
+            local peer = peers[i]
+            if state.fightclub[peer.id] then
+                lobbyComm:SendData(peer.id, { Type = 'NuggetsFightClubReservations', Version = 1, Slots = payload })
+            end
+        end
+    end
+
+    local function NuggetsReserveSlot(state, name, requested)
+        local previous = state.reservations[name]
+        if not requested then
+            state.reservations[name] = nil
+            return nil
+        end
+        local mirrors = NuggetsMirrorSlots()
+        local mirror = mirrors[requested]
+        if not mirror then return nil end
+        local occupied = NuggetsReservationSnapshot(state)
+        local owner = occupied[requested]
+        if owner and owner ~= name then
+            LOG('NuggetsLobby: preferred slot ' .. tostring(requested) .. ' rejected for ' .. tostring(name)
+                .. '; mirrored pair is reserved by ' .. tostring(owner))
+            return previous
+        end
+        if not previous then table.insert(state.reservationOrder, name) end
+        state.reservations[name] = requested
+        LOG('NuggetsLobby: preferred slot ' .. tostring(requested) .. ' reserved for ' .. tostring(name))
+        return requested
+    end
+
+    local function NuggetsApplyFightClubColors(state)
+        local reserved = {}
+        local preferred = {}
+        -- Slot order is the deterministic tie-breaker when two Fight Club players
+        -- request the same color. Native selections never reserve a requested color.
+        for slot = 1, numOpenSlots do
+            local player = gameInfo.PlayerOptions[slot]
+            local preference = player and player.Human and state.preferences[player.PlayerName]
+            local color = preference and preference.Color
+            if color and not reserved[color] then
+                reserved[color] = player.PlayerName
+                preferred[player.PlayerName] = color
+            end
+        end
+
+        local final = {}
+        local used = {}
+        for slot = 1, numOpenSlots do
+            local player = gameInfo.PlayerOptions[slot]
+            if player and preferred[player.PlayerName] then
+                final[slot] = preferred[player.PlayerName]
+                used[final[slot]] = true
+            end
+        end
+        -- Players without an accepted preference keep their native selection only
+        -- when it is not reserved by Fight Club and has not already been retained.
+        for slot = 1, numOpenSlots do
+            local player = gameInfo.PlayerOptions[slot]
+            if player and not final[slot] then
+                local current = player.PlayerColor
+                if current and not reserved[current] and not used[current] then
+                    final[slot] = current
+                    used[current] = true
+                end
+            end
+        end
+        for slot = 1, numOpenSlots do
+            local player = gameInfo.PlayerOptions[slot]
+            if player and not final[slot] then
+                for _, color in gameColors.LobbyColorOrder do
+                    if not used[color] then
+                        final[slot] = color
+                        used[color] = true
+                        break
+                    end
+                end
+            end
+        end
+
+        local changed = false
+        for slot = 1, numOpenSlots do
+            local player = gameInfo.PlayerOptions[slot]
+            local color = final[slot]
+            if player and color and player.PlayerColor ~= color then
+                SetPlayerColor(player, color)
+                lobbyComm:BroadcastData({ Type = 'SetColor', Color = color, Slot = slot })
+                SetSlotInfo(slot, player)
+                LOG('NuggetsLobby: Fight Club assigned color ' .. color .. ' to ' .. tostring(player.PlayerName))
+                changed = true
+            end
+        end
+        if changed then
+            Check_Availaible_Color()
+            UpdateGame()
+        end
+    end
+
+    local function NuggetsApplyFightClubPreferences()
+        if not lobbyComm or not lobbyComm:IsHost() then return end
+        local state = NuggetsPeers()
+        NuggetsApplyFightClubColors(state)
+    end
+
+    -- Native lobby color selections can change after Fight Club preferences have
+    -- been received. Re-resolve the reservations at the launch boundary so the
+    -- launched GameInfo always honors Fight Club colors. This deliberately does
+    -- not apply preferred slots; those are constraints for Optimal Balance
+    -- (Mirrored) only.
+    local oldTryLaunch = TryLaunch
+    if type(oldTryLaunch) == 'function' then
+        TryLaunch = function(skipNoObserversCheck)
+            NuggetsApplyFightClubPreferences()
+            oldTryLaunch(skipNoObserversCheck)
+        end
+    else
+        WARN('NuggetsLobby: TryLaunch not found, Fight Club colors cannot be enforced at launch')
+    end
+
+    local function NuggetsApplyPreferredMatchupSlots(state)
+        if gameInfo.GameOptions.TeamSpawn ~= 'balanced_reveal_mirrored' then return end
+        local mirrors = NuggetsMirrorSlots()
+        local pairs = {}
+        local pairForSlot = {}
+        for slot = 1, numOpenSlots do
+            local mirror = mirrors[slot]
+            if mirror and slot < mirror then
+                local pair = { slots = { slot, mirror }, players = {
+                    gameInfo.PlayerOptions[slot], gameInfo.PlayerOptions[mirror],
+                } }
+                table.insert(pairs, pair)
+                pairForSlot[slot] = pair
+                pairForSlot[mirror] = pair
+            end
+        end
+
+        local playerPair = {}
+        for i = 1, table.getn(pairs) do
+            local pair = pairs[i]
+            for j = 1, 2 do
+                local player = pair.players[j]
+                if player then playerPair[player.PlayerName] = pair end
+            end
+        end
+
+        local assignedTargets = {}
+        local assignedPairs = {}
+        local placements = {}
+        for i = 1, table.getn(state.reservationOrder) do
+            local name = state.reservationOrder[i]
+            local requested = state.reservations[name]
+            local source = playerPair[name]
+            local target = requested and pairForSlot[requested]
+            if source and target and not assignedPairs[source] and not assignedTargets[target] then
+                assignedPairs[source] = true
+                assignedTargets[target] = true
+                placements[target] = source
+            end
+        end
+        local remaining = {}
+        for i = 1, table.getn(pairs) do
+            if not assignedPairs[pairs[i]] then table.insert(remaining, pairs[i]) end
+        end
+        local nextRemaining = 1
+        for i = 1, table.getn(pairs) do
+            local target = pairs[i]
+            if not assignedTargets[target] then
+                placements[target] = remaining[nextRemaining]
+                nextRemaining = nextRemaining + 1
+            end
+        end
+
+        local reordered = {}
+        local changed = false
+        for i = 1, table.getn(pairs) do
+            local target = pairs[i]
+            local source = placements[target]
+            if source then
+                for targetIndex = 1, 2 do
+                    local targetSlot = target.slots[targetIndex]
+                    local targetTeam = gameInfo.PlayerOptions[targetSlot] and gameInfo.PlayerOptions[targetSlot].Team
+                    local player = source.players[1]
+                    if source.players[2] and source.players[2].Team == targetTeam then player = source.players[2] end
+                    if player then
+                        reordered[targetSlot] = player
+                        if player.StartSpot ~= targetSlot then changed = true end
+                    end
+                end
+            end
+        end
+        if not changed then return end
+        for slot, player in reordered do
+            player.StartSpot = slot
+            gameInfo.PlayerOptions[slot] = player
+            HostUtils.SendPlayerSettingsToServer(slot)
+        end
+        LOG('NuggetsLobby: applied Fight Club preferred matchup slots to Optimal Balance (Mirrored)')
+    end
+
+    local oldAssignRandomStartSpots = AssignRandomStartSpots
+    if type(oldAssignRandomStartSpots) == 'function' then
+        AssignRandomStartSpots = function()
+            oldAssignRandomStartSpots()
+            NuggetsApplyPreferredMatchupSlots(NuggetsPeers())
+        end
+    else
+        WARN('NuggetsLobby: AssignRandomStartSpots not found, preferred matchup slots are unavailable')
+    end
+
+    function NuggetsLobby_FightClubEnabled()
+        if lobbyComm and lobbyComm:IsHost() then return true end
+        return hostID ~= nil and NuggetsPeers().fightclub[hostID] == true
+    end
+
+    function NuggetsLobby_SendFightClubPreferences(payload)
+        if not lobbyComm then return false end
+        payload = payload or NuggetsCurrentFightClubPreferences()
+        local valid = NuggetsValidateFightClubPreferences(payload)
+        if not valid then return false end
+        local state = NuggetsPeers()
+        if lobbyComm:IsHost() then
+            valid.Slot = NuggetsReserveSlot(state, localPlayerName, valid.Slot)
+            state.preferences[localPlayerName] = valid
+            LOG('NuggetsLobby: stored Fight Club preferences for host ' .. tostring(localPlayerName)
+                .. ' (color=' .. tostring(valid.Color) .. ', slot=' .. tostring(valid.Slot) .. ')')
+            NuggetsPublishReservations(state)
+            NuggetsApplyFightClubPreferences()
+            return true
+        end
+        if not hostID or not state.fightclub[hostID] then return false end
+        local ok, err = pcall(function()
+            lobbyComm:SendData(hostID, { Type = 'NuggetsFightClubPreferences', Version = 1, Payload = valid })
+        end)
+        if not ok then
+            WARN('NuggetsLobby: Fight Club preferences send failed: ' .. tostring(err))
+            return false
+        end
+        LOG('NuggetsLobby: sent Fight Club preferences to host (color=' .. tostring(valid.Color)
+            .. ', slot=' .. tostring(valid.Slot) .. ')')
+        return true
+    end
+
+    function NuggetsLobby_FightClubPreferences()
+        return NuggetsPeers().preferences
+    end
+
+    function NuggetsLobby_FightClubReservations()
+        local state = NuggetsPeers()
+        return lobbyComm:IsHost() and NuggetsReservationSnapshot(state) or (state.reservationSlots or {})
+    end
+
+    function NuggetsLobby_MyReservedSlot()
+        local reservations = NuggetsLobby_FightClubReservations()
+        for slot = 1, LobbyComm.maxPlayerSlots do
+            if reservations[slot] == localPlayerName then return slot end
+        end
+        return nil
     end
 
     --- { { id = peerId, name = playerName }, ... } of connected players who run this
@@ -260,8 +616,13 @@ do
     end
     function NuggetsLobby_SlotAvailability()
         local availability = {}
+        local state = NuggetsPeers()
+        local reserved = lobbyComm:IsHost() and NuggetsReservationSnapshot(state) or (state.reservationSlots or {})
         for slot = 1, LobbyComm.maxPlayerSlots do
-            availability[slot] = slot <= numOpenSlots and not gameInfo.ClosedSlots[slot]
+            local owner = reserved[slot]
+            availability[slot] = slot <= numOpenSlots
+                and not gameInfo.ClosedSlots[slot]
+                and (not owner or owner == localPlayerName)
         end
         return availability
     end
@@ -323,9 +684,55 @@ do
             state.capable[data.SenderID] = true
             state.minigames[data.SenderID] = (data.Minigames == true)
             state.liarsdice[data.SenderID] = (data.LiarsDice == true)
+            state.fightclub[data.SenderID] = (data.FightClub == true and (tonumber(data.Version) or 0) >= 5)
             if not data.Reply then
                 NuggetsSendHello(data.SenderID, true)
             end
+            if state.fightclub[data.SenderID] then
+                if lobbyComm:IsHost() then
+                    pcall(function()
+                        lobbyComm:SendData(data.SenderID, { Type = 'NuggetsFightClubRequest', Version = 1 })
+                    end)
+                elseif data.SenderID == hostID then
+                    NuggetsLobby_SendFightClubPreferences()
+                end
+            end
+        end,
+    }
+
+    MessageHandlers.NuggetsFightClubRequest = {
+        Handle = function(data)
+            local state = NuggetsPeers()
+            if not lobbyComm:IsHost() and data.SenderID == hostID and state.fightclub[data.SenderID] then
+                NuggetsLobby_SendFightClubPreferences()
+            end
+        end,
+    }
+
+    MessageHandlers.NuggetsFightClubPreferences = {
+        Handle = function(data)
+            if not lobbyComm:IsHost() then return end
+            local state = NuggetsPeers()
+            if not state.fightclub[data.SenderID] then return end
+            local sender = NuggetsSenderName(data)
+            local valid = NuggetsValidateFightClubPreferences(data.Payload)
+            if type(sender) ~= 'string' or sender == '' or not valid then
+                WARN('NuggetsLobby: rejected invalid Fight Club preferences')
+                return
+            end
+            state.preferences[sender] = valid
+            valid.Slot = NuggetsReserveSlot(state, sender, valid.Slot)
+            LOG('NuggetsLobby: received Fight Club preferences for ' .. sender
+                .. ' (color=' .. tostring(valid.Color) .. ', slot=' .. tostring(valid.Slot) .. ')')
+            NuggetsPublishReservations(state)
+            NuggetsApplyFightClubPreferences()
+        end,
+    }
+
+    MessageHandlers.NuggetsFightClubReservations = {
+        Handle = function(data)
+            if lobbyComm:IsHost() or data.SenderID ~= hostID or type(data.Slots) ~= 'table' then return end
+            NuggetsPeers().reservationSlots = data.Slots
         end,
     }
 
@@ -377,6 +784,15 @@ do
                     end
                 end
             end
+            if GUI and GUI.NuggetsRandomFactionsButton then
+                if NuggetsLobby_FightClubEnabled() then
+                    GUI.NuggetsRandomFactionsButton:Show()
+                    if GUI.NuggetsFightClubArt then GUI.NuggetsFightClubArt:Show() end
+                else
+                    GUI.NuggetsRandomFactionsButton:Hide()
+                    if GUI.NuggetsFightClubArt then GUI.NuggetsFightClubArt:Hide() end
+                end
+            end
             WaitSeconds(3)
         end
     end
@@ -398,21 +814,26 @@ do
         GUI.NuggetsMinigamesButton = btn
     end
 
+    local function NuggetsToggleFightClub()
+        local ok, err = pcall(function()
+            import('/nuggetslobby/selectiverandom.lua').Toggle()
+        end)
+        if not ok then
+            WARN('NuggetsLobby: Fight Club Lobby window failed: ' .. tostring(err))
+            AddChatText('Fight Club Lobby window failed: ' .. tostring(err))
+        end
+    end
+
     local function NuggetsAddRandomFactionsButton()
         if not GUI or not GUI.panel or not GUI.LobbyOptions then return end
         local anchor = GUI.NuggetsMinigamesButton or GUI.LobbyOptions
         local btn = UIUtil.CreateButtonWithDropshadow(GUI.panel, '/BUTTON/medium/', 'Fight Club Lobby')
         LayoutHelpers.LeftOf(btn, anchor, -10)
         btn.OnClick = function(self, modifiers)
-            local ok, err = pcall(function()
-                import('/nuggetslobby/selectiverandom.lua').Toggle()
-            end)
-            if not ok then
-                WARN('NuggetsLobby: Random Factions window failed: ' .. tostring(err))
-                AddChatText('Random Factions window failed: ' .. tostring(err))
-            end
+            NuggetsToggleFightClub()
         end
         GUI.NuggetsRandomFactionsButton = btn
+        if NuggetsLobby_FightClubEnabled() then btn:Show() else btn:Hide() end
     end
 
     local function NuggetsAddFightClubArt()
@@ -431,8 +852,14 @@ do
             return GUI.panel.Top() + math.floor((GUI.panel.Height() - art.Height()) / 2)
         end)
         LayoutHelpers.DepthOverParent(art, GUI.panelWideLeft, 1)
-        art:DisableHitTest()
+        art.HandleEvent = function(self, event)
+            if event.Type == 'ButtonPress' and event.KeyCode == 1 then
+                NuggetsToggleFightClub()
+                return true
+            end
+        end
         GUI.NuggetsFightClubArt = art
+        if NuggetsLobby_FightClubEnabled() then art:Show() else art:Hide() end
     end
 
     local oldCreateUI = CreateUI
@@ -451,6 +878,13 @@ do
             if not artOK then
                 WARN('NuggetsLobby: could not add the Fight Club artwork: ' .. tostring(artErr))
             end
+            local resetOK, resetErr = pcall(function()
+                import('/nuggetslobby/selectiverandom.lua').ResetPreferredSlot()
+            end)
+            if not resetOK then
+                WARN('NuggetsLobby: could not reset the lobby-only preferred slot: ' .. tostring(resetErr))
+            end
+            NuggetsLobby_SendFightClubPreferences()
             ForkThread(NuggetsDiscover, GUI)
         end
     else

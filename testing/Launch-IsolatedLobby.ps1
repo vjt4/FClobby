@@ -1,6 +1,8 @@
 param(
     [switch]$PrepareOnly,
-    [switch]$ResetPrefs
+    [switch]$ResetPrefs,
+    [ValidateSet(1, 2, 3, 8)]
+    [int]$Instances = 1
 )
 
 $ErrorActionPreference = 'Stop'
@@ -15,6 +17,8 @@ $testBin = Join-Path $testRoot 'bin'
 $testPackage = Join-Path $testRoot 'nuggets-lobby'
 $testBootstrap = Join-Path $testBin 'init_isolated.lua'
 $testLog = Join-Path $testRoot 'selective-random.log'
+$clientLog = Join-Path $testRoot 'selective-random-client.log'
+$stockClientLog = Join-Path $testRoot 'selective-random-stock-client.log'
 
 $fafBin = 'C:\ProgramData\FAForever\bin'
 $fafExe = Join-Path $fafBin 'ForgedAlliance.exe'
@@ -23,6 +27,14 @@ $prefsDir = Join-Path $env:LOCALAPPDATA 'Gas Powered Games\Supreme Commander For
 $sourcePrefs = Join-Path $prefsDir 'game.prefs'
 $testPrefsName = 'nuggets-isolated-selective-random.prefs'
 $testPrefs = Join-Path $prefsDir $testPrefsName
+$clientPrefsName = 'nuggets-isolated-selective-random-p2.prefs'
+$clientPrefs = Join-Path $prefsDir $clientPrefsName
+$stockClientPrefsName = 'nuggets-isolated-selective-random-p3.prefs'
+$stockClientPrefs = Join-Path $prefsDir $stockClientPrefsName
+$eightPlayerPrefs = @($testPrefs)
+foreach ($playerNumber in 2..8) {
+    $eightPlayerPrefs += Join-Path $prefsDir "nuggets-isolated-selective-random-p$playerNumber.prefs"
+}
 
 foreach ($required in @($sourcePackage, $sourceInit, $sourceBootstrap, $fafExe, $stockInit, $sourcePrefs)) {
     if (-not (Test-Path -LiteralPath $required)) {
@@ -42,36 +54,136 @@ Copy-Item -LiteralPath (Join-Path $sourcePackage 'hook') -Destination $testPacka
 # Use a separately named preference file so panel settings and window positions do
 # not alter the normal profile. Preserve it between launches so Fight Club choices
 # persist; -ResetPrefs explicitly recreates it. Sim mods are removed on creation.
-if ($ResetPrefs -or -not (Test-Path -LiteralPath $testPrefs)) {
-    Copy-Item -LiteralPath $sourcePrefs -Destination $testPrefs -Force
-    $prefsText = [IO.File]::ReadAllText($testPrefs)
-    $prefsText = [regex]::Replace(
-        $prefsText,
-        '(?m)^active_mods[ \t]*=[ \t]*\{[ \t]*\}[ \t]*$|(?ms)^active_mods\s*=\s*\{.*?^\}',
-        'active_mods = {}',
-        1
-    )
-    [IO.File]::WriteAllText($testPrefs, $prefsText, [Text.UTF8Encoding]::new($false))
+foreach ($profile in $eightPlayerPrefs) {
+    if ($ResetPrefs -or -not (Test-Path -LiteralPath $profile)) {
+        Copy-Item -LiteralPath $sourcePrefs -Destination $profile -Force
+        $prefsText = [IO.File]::ReadAllText($profile)
+        $prefsText = [regex]::Replace(
+            $prefsText,
+            '(?m)^active_mods[ \t]*=[ \t]*\{[ \t]*\}[ \t]*$|(?ms)^active_mods\s*=\s*\{.*?^\}',
+            'active_mods = {}',
+            1
+        )
+        [IO.File]::WriteAllText($profile, $prefsText, [Text.UTF8Encoding]::new($false))
+    }
+    if ($Instances -eq 8) {
+        $prefsText = [IO.File]::ReadAllText($profile)
+        $prefsText = [regex]::Replace($prefsText, '(?m)(ui_scale\s*=\s*)[0-9.]+', '${1}1', 1)
+        [IO.File]::WriteAllText($profile, $prefsText, [Text.UTF8Encoding]::new($false))
+    }
 }
 
 Write-Host "Isolated Nuggets deployment prepared at: $testRoot"
 Write-Host 'The installed FAF bin and installed nuggets-lobby package were not modified.'
 
 if (-not $PrepareOnly) {
+    $windowWidth = if ($Instances -eq 8) { 1280 } else { 1706 }
+    $windowHeight = 1080
     $arguments = @(
         '/init', $testBootstrap,
         '/nobugreport',
         '/nomovie',
-        '/debugLobby',
+        '/debugLobby'
+    )
+    if ($Instances -eq 8) {
+        $arguments += @('/mean', '1300', '/deviation', '100')
+    }
+    $arguments += @(
         '/showlog',
         '/log', $testLog,
         '/prefs', $testPrefsName,
-        '/windowed', '1706', '1080',
+        '/windowed', "$windowWidth", "$windowHeight",
         '/position', '0', '0',
         '/hostgame', 'UDP', '15000', 'SelectiveRandomHost', 'SelectiveRandomTest',
         '/maps/setons_clutch_-_faf_version.v0004/setons_clutch_-_faf_version_scenario.lua'
     )
+    if ($Instances -eq 8) {
+        # FAF displays conservative rating (mean - 3 * deviation): 1300 - 300 = 1000.
+        $arguments += @('/startspot', '1', '/UEF', '/team', '2')
+    }
 
     Start-Process -FilePath $fafExe -WorkingDirectory $fafBin -ArgumentList $arguments
     Write-Host "FAF launched with isolated log: $testLog"
+
+    if ($Instances -eq 2) {
+        Start-Sleep -Seconds 5
+        $clientArguments = @(
+            '/init', $testBootstrap,
+            '/nobugreport',
+            '/nomovie',
+            '/debugLobby',
+            '/log', $clientLog,
+            '/prefs', $clientPrefsName,
+            '/windowed', '1706', '1080',
+            '/position', '1707', '0',
+            '/joingame', 'UDP', '127.0.0.1:15000', 'SelectiveRandomClient'
+        )
+        Start-Process -FilePath $fafExe -WorkingDirectory $fafBin -ArgumentList $clientArguments
+        Write-Host "Second isolated instance launched with log: $clientLog"
+    }
+
+    if ($Instances -eq 3) {
+        Start-Sleep -Seconds 5
+        $clientArguments = @(
+            '/init', $testBootstrap,
+            '/nobugreport',
+            '/nomovie',
+            '/debugLobby',
+            '/log', $clientLog,
+            '/prefs', $clientPrefsName,
+            '/windowed', '1706', '1080',
+            '/position', '1707', '0',
+            '/joingame', 'UDP', '127.0.0.1:15000', 'FightClubClient'
+        )
+        Start-Process -FilePath $fafExe -WorkingDirectory $fafBin -ArgumentList $clientArguments
+        Write-Host "Fight Club client launched with log: $clientLog"
+
+        Start-Sleep -Seconds 3
+        $stockArguments = @(
+            '/init', 'init_faf.lua',
+            '/nobugreport',
+            '/nomovie',
+            '/debugLobby',
+            '/log', $stockClientLog,
+            '/prefs', $stockClientPrefsName,
+            '/windowed', '1706', '1080',
+            '/position', '3414', '0',
+            '/joingame', 'UDP', '127.0.0.1:15000', 'StockClient'
+        )
+        Start-Process -FilePath $fafExe -WorkingDirectory $fafBin -ArgumentList $stockArguments
+        Write-Host "Unmodified FAF client launched with log: $stockClientLog"
+    }
+
+    if ($Instances -eq 8) {
+        Start-Sleep -Seconds 3
+        for ($playerNumber = 2; $playerNumber -le 8; $playerNumber++) {
+            $isFightClub = $playerNumber -le 4
+            $column = ($playerNumber - 1) % 4
+            $row = [math]::Floor(($playerNumber - 1) / 4)
+            $playerLog = Join-Path $testRoot "selective-random-p$playerNumber.log"
+            $playerPrefsName = "nuggets-isolated-selective-random-p$playerNumber.prefs"
+            $playerName = if ($isFightClub) { "FightClubP$playerNumber" } else { "StockP$playerNumber" }
+            $playerInit = if ($isFightClub) { $testBootstrap } else { 'init_faf.lua' }
+            $playerTeam = if ($playerNumber % 2 -eq 1) { '2' } else { '3' }
+            $displayedRating = 900 + 100 * $playerNumber
+            $playerMean = $displayedRating + 300
+            $playerArguments = @(
+                '/init', $playerInit,
+                '/nobugreport',
+                '/nomovie',
+                '/debugLobby',
+                '/mean', "$playerMean",
+                '/deviation', '100',
+                '/log', $playerLog,
+                '/prefs', $playerPrefsName,
+                '/windowed', "$windowWidth", "$windowHeight",
+                '/position', "$($column * $windowWidth)", "$($row * $windowHeight)",
+                '/joingame', 'UDP', 'localhost:15000', $playerName,
+                '/startspot', "$playerNumber", '/UEF', '/team', $playerTeam
+            )
+            Start-Process -FilePath $fafExe -WorkingDirectory $fafBin -ArgumentList $playerArguments
+            $clientType = if ($isFightClub) { 'Fight Club' } else { 'stock' }
+            Write-Host "Player $playerNumber ($clientType) launched with log: $playerLog"
+        }
+    }
 }
