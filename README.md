@@ -1,9 +1,9 @@
-# Nuggets lobby
+# Fight club lobby
 
 Additions to the Forged Alliance Forever game lobby (the screen when you host or join a game), running on top of FAF's own lobby. Players on the normal lobby need nothing and notice nothing: the changes only affect what your lobby shows, and the game itself is identical for everyone.
 
 - **Lobby options of inactive mods are hidden.** FAF lists the options of every installed mod; this shows only those of the sim mods the host enabled and your own UI mods.
-- **Fight Club Lobby** provides shared lobby preferences for hosts and clients running Nuggets Lobby:
+- **Fight Club Features** provides shared lobby preferences for hosts and clients running Nuggets Lobby:
   - Open it with the **Fight Club Lobby** button or by clicking the Fight Club artwork.
   - Choose and save a preferred color. Fight Club preferences take priority over native lobby color selections and are enforced again when the host launches the game.
   - Choose a preferred mirrored slot pair for the current lobby. Slot choices are never saved between games. Reservations are first come, first served and only affect **Optimal balance mirrored (Revealed)**; they never move players around while the lobby is open.
