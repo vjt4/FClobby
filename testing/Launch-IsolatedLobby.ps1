@@ -1,7 +1,7 @@
 param(
     [switch]$PrepareOnly,
     [switch]$ResetPrefs,
-    [ValidateSet(1, 2, 3, 8)]
+    [ValidateSet(1, 2, 3, 4, 8)]
     [int]$Instances = 1
 )
 
@@ -77,8 +77,8 @@ Write-Host "Isolated Nuggets deployment prepared at: $testRoot"
 Write-Host 'The installed FAF bin and installed nuggets-lobby package were not modified.'
 
 if (-not $PrepareOnly) {
-    $windowWidth = if ($Instances -eq 8) { 1280 } else { 1706 }
-    $windowHeight = 1080
+    $windowWidth = if ($Instances -eq 8) { 1280 } elseif ($Instances -eq 4) { 2560 } else { 1706 }
+    $windowHeight = if ($Instances -eq 4) { 1080 } else { 1080 }
     $arguments = @(
         '/init', $testBootstrap,
         '/nobugreport',
@@ -152,6 +152,29 @@ if (-not $PrepareOnly) {
         )
         Start-Process -FilePath $fafExe -WorkingDirectory $fafBin -ArgumentList $stockArguments
         Write-Host "Unmodified FAF client launched with log: $stockClientLog"
+    }
+
+    if ($Instances -eq 4) {
+        Start-Sleep -Seconds 3
+        for ($playerNumber = 2; $playerNumber -le 4; $playerNumber++) {
+            $column = ($playerNumber - 1) % 2
+            $row = [math]::Floor(($playerNumber - 1) / 2)
+            $playerLog = Join-Path $testRoot "selective-random-p$playerNumber.log"
+            $playerArguments = @(
+                '/init', $testBootstrap,
+                '/nobugreport',
+                '/nomovie',
+                '/debugLobby',
+                '/log', $playerLog,
+                '/prefs', "nuggets-isolated-selective-random-p$playerNumber.prefs",
+                '/windowed', "$windowWidth", "$windowHeight",
+                '/position', "$($column * $windowWidth)", "$($row * $windowHeight)",
+                '/joingame', 'UDP', 'localhost:15000', "FightClubP$playerNumber",
+                '/startspot', "$playerNumber", '/UEF', '/team', "$((($playerNumber - 1) % 2) + 2)"
+            )
+            Start-Process -FilePath $fafExe -WorkingDirectory $fafBin -ArgumentList $playerArguments
+            Write-Host "Fight Club player $playerNumber launched with log: $playerLog"
+        }
     }
 
     if ($Instances -eq 8) {

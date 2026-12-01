@@ -481,11 +481,25 @@ do
             local target = pairs[i]
             local source = placements[target]
             if source then
+                -- A mirrored pair must remain a bijection. Team identifiers are
+                -- useful for orienting the pair only when they distinguish both
+                -- sides; choosing each player independently can otherwise select
+                -- the same player for both slots.
+                local first = source.players[1]
+                local second = source.players[2]
+                local targetFirst = gameInfo.PlayerOptions[target.slots[1]]
+                local targetSecond = gameInfo.PlayerOptions[target.slots[2]]
+                if first and second and targetFirst and targetSecond
+                    and targetFirst.Team ~= targetSecond.Team
+                    and first.Team == targetSecond.Team
+                    and second.Team == targetFirst.Team
+                then
+                    first, second = second, first
+                end
+                local orderedPlayers = { first, second }
                 for targetIndex = 1, 2 do
                     local targetSlot = target.slots[targetIndex]
-                    local targetTeam = gameInfo.PlayerOptions[targetSlot] and gameInfo.PlayerOptions[targetSlot].Team
-                    local player = source.players[1]
-                    if source.players[2] and source.players[2].Team == targetTeam then player = source.players[2] end
+                    local player = orderedPlayers[targetIndex]
                     if player then
                         reordered[targetSlot] = player
                         if player.StartSpot ~= targetSlot then changed = true end
@@ -510,6 +524,35 @@ do
         end
     else
         WARN('NuggetsLobby: AssignRandomStartSpots not found, preferred matchup slots are unavailable')
+    end
+
+    local oldAssignRandomFactions = AssignRandomFactions
+    if type(oldAssignRandomFactions) == 'function' then
+        AssignRandomFactions = function()
+            local state = NuggetsPeers()
+            for slot, player in gameInfo.PlayerOptions do
+                local available = GUI.slots[slot] and GUI.slots[slot].AvailableFactions
+                local randomIndex = available and table.getn(available) or 0
+                local preference = player.Human and state.preferences[player.PlayerName]
+                if preference and randomIndex >= 2 and player.Faction >= randomIndex then
+                    local choices = {}
+                    for factionIndex = 1, randomIndex - 1 do
+                        local key = available[factionIndex]
+                        if preference.Factions[key] then table.insert(choices, factionIndex) end
+                    end
+                    if table.getn(choices) > 0 then
+                        player.Faction = choices[math.random(1, table.getn(choices))]
+                        LOG('NuggetsLobby: Fight Club selected random faction '
+                            .. tostring(available[player.Faction]) .. ' for ' .. tostring(player.PlayerName))
+                    end
+                end
+            end
+            -- Stock players, and Fight Club players with no locally available
+            -- selected faction, retain FAF's normal random-faction behavior.
+            oldAssignRandomFactions()
+        end
+    else
+        WARN('NuggetsLobby: AssignRandomFactions not found, selective random is unavailable')
     end
 
     function NuggetsLobby_FightClubEnabled()

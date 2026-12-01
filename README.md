@@ -8,7 +8,7 @@ Additions to the Forged Alliance Forever game lobby (the screen when you host or
   - Choose and save a preferred color. Fight Club preferences take priority over native lobby color selections and are enforced again when the host launches the game.
   - Choose a preferred mirrored slot pair for the current lobby. Slot choices are never saved between games. Reservations are first come, first served and only affect **Optimal balance mirrored (Revealed)**; they never move players around while the lobby is open.
   - Preferred slots preserve the matchups produced by FAF's optimal mirrored balance. A matched pair moves together, so when both matched players requested different pairs, the earlier reservation takes priority.
-  - Select and share which factions should be included in your personal Random pool. The faction pool and preferred color are saved for later lobbies. Launch-time selective-random resolution is not implemented yet.
+  - Select and share which factions are included in your personal Random pool. When your native lobby faction is Random, the host resolves it from that pool at launch. The faction pool and preferred color are saved for later lobbies.
   - An always-visible, dynamically sized status panel lists every Fight Club player, their preferred-color swatch, reserved mirrored slot pair and Random faction initials (`U`, `C`, `A`, `S`).
   - A Fight Club client joining a normal host has all Fight Club controls hidden. Normal clients can join a Fight Club host and continue using the stock lobby.
 - **Minigames window** (button left of Settings), standalone, no mod needed:
