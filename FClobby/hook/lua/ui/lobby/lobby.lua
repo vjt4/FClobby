@@ -974,10 +974,51 @@ do
         GUI.FCAttributionWatermark = watermark
     end
 
+    -- gameInfo.Observers is keyed by observer slot and can contain gaps, while
+    -- observerList rows are contiguous. Resolve the displayed observer through
+    -- ObserverListIndex instead of converting the row to a slot arithmetically.
+    local function FCFixObserverKickHandler()
+        if not GUI or not GUI.observerList then return end
+        local oldOnClick = GUI.observerList.OnClick
+        GUI.observerList.OnClick = function(self, row, event)
+            if lobbyComm:IsHost() and event.Modifiers.Right then
+                local target
+                for _, observer in gameInfo.Observers do
+                    if observer.ObserverListIndex == row then
+                        target = observer
+                        break
+                    end
+                end
+
+                -- Team-rating, header, and blank rows have no observer. The
+                -- host also cannot kick themselves.
+                if not target or target.OwnerID == localPlayerID then return end
+
+                -- Capture the target now because the list can refresh while
+                -- the confirmation dialog is open.
+                local ownerID = target.OwnerID
+                local playerName = target.PlayerName
+                UIUtil.QuickDialog(GUI, '<LOC lobui_0166>Are you sure?',
+                    '<LOC lobui_0167>Kick Player', function()
+                        SendSystemMessage('lobui_0756', playerName)
+                        lobbyComm:EjectPeer(ownerID, 'KickedByHost')
+                    end,
+                    '<LOC _Cancel>', nil,
+                    nil, nil)
+                return
+            end
+            return oldOnClick(self, row, event)
+        end
+    end
+
     local oldCreateUI = CreateUI
     if type(oldCreateUI) == 'function' then
         CreateUI = function(maxPlayers)
             oldCreateUI(maxPlayers)
+            local observerOK, observerErr = pcall(FCFixObserverKickHandler)
+            if not observerOK then
+                WARN('FCLobby: could not install the observer kick fix: ' .. tostring(observerErr))
+            end
             local ok, err = pcall(FCAddMinigamesButton)
             if not ok then
                 WARN('FCLobby: could not add the Minigames button: ' .. tostring(err))
