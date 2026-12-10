@@ -975,20 +975,42 @@ do
     end
 
     -- gameInfo.Observers is keyed by observer slot and can contain gaps, while
-    -- observerList rows are contiguous. Resolve the displayed observer through
-    -- ObserverListIndex instead of converting the row to a slot arithmetically.
+    -- observerList rows are contiguous. The base refresh function is local to
+    -- lobby.lua, so record its row assignments at the list-control boundary.
+    local FCObserverListRows = {}
+
     local function FCFixObserverKickHandler()
         if not GUI or not GUI.observerList then return end
+
+        local observerList = GUI.observerList
+        local oldDeleteAllItems = observerList.DeleteAllItems
+        local oldAddItem = observerList.AddItem
+        observerList.DeleteAllItems = function(self)
+            FCObserverListRows = {}
+            return oldDeleteAllItems(self)
+        end
+        observerList.AddItem = function(self, label)
+            local row = self:GetItemCount()
+            for _, observer in gameInfo.Observers:pairs() do
+                if observer.ObserverListIndex == row then
+                    FCObserverListRows[row] = observer
+                    break
+                end
+            end
+            return oldAddItem(self, label)
+        end
+
+        -- CreateUI may have populated the list before the wrappers were added.
+        for _, observer in gameInfo.Observers:pairs() do
+            if observer.ObserverListIndex ~= nil then
+                FCObserverListRows[observer.ObserverListIndex] = observer
+            end
+        end
+
         local oldOnClick = GUI.observerList.OnClick
         GUI.observerList.OnClick = function(self, row, event)
             if lobbyComm:IsHost() and event.Modifiers.Right then
-                local target
-                for _, observer in gameInfo.Observers do
-                    if observer.ObserverListIndex == row then
-                        target = observer
-                        break
-                    end
-                end
+                local target = FCObserverListRows[row]
 
                 -- Team-rating, header, and blank rows have no observer. The
                 -- host also cannot kick themselves.
