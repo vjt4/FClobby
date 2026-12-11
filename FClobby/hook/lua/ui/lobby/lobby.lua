@@ -1026,7 +1026,9 @@ do
                         lobbyComm:EjectPeer(ownerID, 'KickedByHost')
                     end,
                     '<LOC _Cancel>', nil,
-                    nil, nil)
+                    nil, nil,
+                    true,
+                    { worldCover = false, enterButton = 1, escapeButton = 2 })
                 return
             end
             return oldOnClick(self, row, event)
