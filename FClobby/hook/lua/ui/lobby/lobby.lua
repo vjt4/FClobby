@@ -975,32 +975,24 @@ do
     end
 
     -- gameInfo.Observers is keyed by observer slot and can contain gaps, while
-    -- observerList rows are contiguous. The base refresh function is local to
-    -- lobby.lua, so record its row assignments at the list-control boundary.
+    -- observerList rows are contiguous. Rebuild the row map after the native
+    -- refresh assigns ObserverListIndex to every observer.
     local FCObserverListRows = {}
+    local FCOldRefreshObserverList = refreshObserverList
+    refreshObserverList = function()
+        FCOldRefreshObserverList()
+        FCObserverListRows = {}
+        for _, observer in gameInfo.Observers:pairs() do
+            if observer.ObserverListIndex ~= nil then
+                FCObserverListRows[observer.ObserverListIndex] = observer
+            end
+        end
+    end
 
     local function FCFixObserverKickHandler()
         if not GUI or not GUI.observerList then return end
 
-        local observerList = GUI.observerList
-        local oldDeleteAllItems = observerList.DeleteAllItems
-        local oldAddItem = observerList.AddItem
-        observerList.DeleteAllItems = function(self)
-            FCObserverListRows = {}
-            return oldDeleteAllItems(self)
-        end
-        observerList.AddItem = function(self, label)
-            local row = self:GetItemCount()
-            for _, observer in gameInfo.Observers:pairs() do
-                if observer.ObserverListIndex == row then
-                    FCObserverListRows[row] = observer
-                    break
-                end
-            end
-            return oldAddItem(self, label)
-        end
-
-        -- CreateUI may have populated the list before the wrappers were added.
+        -- Seed the map in case CreateUI populated the list without refreshing.
         for _, observer in gameInfo.Observers:pairs() do
             if observer.ObserverListIndex ~= nil then
                 FCObserverListRows[observer.ObserverListIndex] = observer
