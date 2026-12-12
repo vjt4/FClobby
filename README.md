@@ -4,6 +4,8 @@ Compatible with Nuggets Lobby minigames
 
 Additions to the Forged Alliance Forever game lobby (the screen when you host or join a game), running on top of FAF's own lobby. Players on the normal lobby need nothing and notice nothing: the changes only affect what your lobby shows, and the game itself is identical for everyone.
 
+Development status: the current code includes an incomplete backend for preferring teammates in Optimal Balance (Mirrored). It is not a finished or user-facing feature yet.
+
 - **Lobby options of inactive mods are hidden.** FAF lists the options of every installed mod; this shows only those of the sim mods the host enabled and your own UI mods.
 - **Fight Club Features** provides shared lobby preferences for hosts and clients running FClobby:
   - Open it with the **FClobby** button or by clicking the Fight Club artwork.

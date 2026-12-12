@@ -111,6 +111,188 @@ do
     end
 end
 
+-- FEATURE: Optimal Avoid for Optimal Balance (Mirrored).
+--
+-- Only the existing mirrored optimal mode is intercepted. All other team
+-- sorting modes continue through FAF's original AssignRandomStartSpots.
+-- Fight Club preferred slots wrap this later and move complete mirrored
+-- matchups, so they do not change the teams selected here.
+do
+    local MODE = 'balanced_reveal_mirrored'
+    local PREF_KEY = 'nuggets_avoided_teammates'
+
+    local function AvoidedPlayers()
+        local value = Prefs.GetFromCurrentProfile(PREF_KEY)
+        return type(value) == 'table' and value or {}
+    end
+
+    local function AvoidLists()
+        if type(FCLobby_GetAvoidLists) == 'function' then
+            local lists = FCLobby_GetAvoidLists()
+            if type(lists) == 'table' then return lists end
+        end
+        return { [hostID] = AvoidedPlayers() }
+    end
+
+    local function BuildTeamSlots()
+        local teams = {}
+        local positionGroups = {}
+        local count = GetNumAvailStartSpots()
+        if not count then return nil, 'no-start-spots' end
+        for slot = 1, count do
+            if not gameInfo.ClosedSlots[slot] then
+                local team
+                local auto = gameInfo.GameOptions.AutoTeams
+                if auto == 'pvsi' then
+                    team = math.mod(slot, 2) ~= 0 and 2 or 3
+                elseif auto == 'manual' then
+                    team = gameInfo.AutoTeams[slot]
+                elseif auto == 'lvsr' then
+                    local middle = GUI.mapView.Left() + GUI.mapView.Width() / 2
+                    team = GUI.mapView.startPositions[slot].Left() < middle and 2 or 3
+                elseif auto == 'tvsb' then
+                    local middle = GUI.mapView.Top() + GUI.mapView.Height() / 2
+                    team = GUI.mapView.startPositions[slot].Top() < middle and 2 or 3
+                elseif gameInfo.PlayerOptions[slot] then
+                    team = gameInfo.PlayerOptions[slot].Team
+                end
+                if team then
+                    teams[team] = teams[team] or {}
+                    positionGroups[team] = positionGroups[team] or {}
+                    table.insert(teams[team], slot)
+                    table.insert(positionGroups[team], slot)
+                end
+            end
+        end
+        gameInfo.GameOptions.RandomPositionGroups = positionGroups
+
+        -- TrueSkill expects dense team identifiers beginning at one. Lobby
+        -- AutoTeams normally identifies the two sides as teams 2 and 3.
+        local teamIDs = {}
+        for team in pairs(teams) do table.insert(teamIDs, team) end
+        table.sort(teamIDs)
+        local normalizedTeams = {}
+        for index = 1, table.getn(teamIDs) do
+            normalizedTeams[index] = teams[teamIDs[index]]
+        end
+        return normalizedTeams
+    end
+
+    local function FindBaseline(players, teams)
+        local ratingTable = {}
+        for _, player in pairs(players) do
+            table.insert(ratingTable, { pos = player.slot, rating = player.rating })
+        end
+        table.sort(ratingTable, function(a, b) return a.rating > b.rating end)
+        local best
+        local generators = { autobalance_rr, autobalance_bestworst, autobalance_avg }
+        local function consider(setup)
+            if not setup then return false end
+            local quality = autobalance_quality(setup)
+            if not best or quality > best.quality then
+                best = { setup = setup, quality = quality }
+                return true
+            end
+            return false
+        end
+        for _, generator in pairs(generators) do consider(generator(ratingTable, teams)) end
+        local improvements = 0
+        for _ = 1, 100 do
+            if consider(autobalance_random(ratingTable, teams)) then
+                improvements = improvements + 1
+                if improvements >= 3 then break end
+            end
+        end
+        return best
+    end
+
+    local function ApplySetup(result)
+        local original = {}
+        local nextPlayer, playerState, playerKey
+        if type(gameInfo.PlayerOptions.pairs) == 'function' then
+            nextPlayer, playerState, playerKey = gameInfo.PlayerOptions:pairs()
+        else
+            nextPlayer, playerState, playerKey = pairs(gameInfo.PlayerOptions)
+        end
+        for slot, player in nextPlayer, playerState, playerKey do original[slot] = player end
+        for _, row in pairs(result.setup) do
+            local player = original[row.player]
+            LOG(string.format(
+                'FCLobby: Optimal Avoid assignment %s -> team %s, slot %s',
+                tostring(player.PlayerName),
+                tostring(row.team),
+                tostring(row.slot)
+            ))
+        end
+        for _, pair in pairs(result.violationPairs or {}) do
+            local direction = pair.aAvoidsB and pair.bAvoidsA and 'mutual'
+                or pair.aAvoidsB and (pair.a .. ' avoids ' .. pair.b)
+                or (pair.b .. ' avoids ' .. pair.a)
+            LOG('FCLobby: Optimal Avoid violated pairing ' .. pair.a .. ' / ' .. pair.b
+                .. ' (' .. direction .. ')')
+        end
+
+        -- PlayerOptions is a WatchedValueArray. Preserve the container and
+        -- update its fixed slots rather than replacing it with a plain table.
+        for slot = 1, numOpenSlots do gameInfo.PlayerOptions[slot] = nil end
+        for _, row in pairs(result.setup) do
+            local player = original[row.player]
+            player.Team = row.team + 1
+            player.StartSpot = row.slot
+            gameInfo.PlayerOptions[row.slot] = player
+        end
+        gameInfo.GameOptions.Quality = result.quality
+        for _, row in pairs(result.setup) do HostUtils.SendPlayerSettingsToServer(row.slot) end
+    end
+
+    -- Use exactly the slot subset selected by the ordinary optimal baseline.
+    -- This keeps games with fewer players than map slots at the proper size.
+    local function UsedTeamSlots(setup)
+        local teams = {}
+        for _, row in pairs(setup) do
+            teams[row.team] = teams[row.team] or {}
+            table.insert(teams[row.team], row.slot)
+        end
+        return teams
+    end
+
+    local oldAssignRandomStartSpots = AssignRandomStartSpots
+    if type(oldAssignRandomStartSpots) == 'function' then
+        AssignRandomStartSpots = function()
+            if gameInfo.GameOptions.TeamSpawn ~= MODE then
+                return oldAssignRandomStartSpots()
+            end
+            local ok, err = pcall(function()
+                local engine = import('/fclobby/optimalavoid.lua')
+                local teams, teamReason = BuildTeamSlots()
+                if not teams then error(teamReason) end
+                local players = engine.MakePlayers(gameInfo.PlayerOptions, hostID, AvoidLists())
+                local baseline = FindBaseline(players, teams)
+                if not baseline then error('could not create ordinary optimal baseline') end
+                local result, reason = engine.Select(
+                    players,
+                    UsedTeamSlots(baseline.setup),
+                    baseline.quality,
+                    autobalance_quality,
+                    50
+                )
+                if not result then error(reason) end
+                LOG(string.format(
+                    'FCLobby: Optimal Avoid examined %s combinations; quality %.2f (floor %.2f), violations %s',
+                    tostring(result.examined), result.quality, result.floor, tostring(result.violations)
+                ))
+                ApplySetup(result)
+            end)
+            if not ok then
+                WARN('FCLobby: Optimal Avoid failed, using ordinary Optimal Balance (Mirrored): ' .. tostring(err))
+                oldAssignRandomStartSpots()
+            end
+        end
+    else
+        WARN('FCLobby: AssignRandomStartSpots not found, Optimal Avoid is unavailable')
+    end
+end
+
 -- FEATURE: minigames in the lobby (the game side is /fclobby/minigames.lua, from
 --          FClobby\games; the lobby needs no mod for it).
 --
@@ -128,12 +310,13 @@ do
     -- minigames[id] : ... with the bundled games present (they said so in their greeting)
     -- liarsdice[id] : ... with Liar's Dice
     -- fightclub[id] : ... with the Fight Club preference protocol
-    local FCPeerState = { comm = nil, capable = {}, minigames = {}, liarsdice = {}, fightclub = {}, preferences = {}, reservations = {}, reservationOrder = {}, tries = {} }
+    -- avoidProtocol[id] : ... with private avoid-list transfer support
+    local FCPeerState = { comm = nil, capable = {}, minigames = {}, liarsdice = {}, fightclub = {}, avoidProtocol = {}, avoidLists = {}, preferences = {}, reservations = {}, reservationOrder = {}, tries = {} }
 
     -- reset for every new lobby connection
     local function FCPeers()
         if FCPeerState.comm ~= lobbyComm then
-            FCPeerState = { comm = lobbyComm, capable = {}, minigames = {}, liarsdice = {}, fightclub = {}, preferences = {}, reservations = {}, reservationOrder = {}, tries = {} }
+            FCPeerState = { comm = lobbyComm, capable = {}, minigames = {}, liarsdice = {}, fightclub = {}, avoidProtocol = {}, avoidLists = {}, preferences = {}, reservations = {}, reservationOrder = {}, tries = {} }
         end
         return FCPeerState
     end
@@ -152,11 +335,71 @@ do
         return FCHasFile('/fclobby/liarsdice/table.lua')
     end
 
+    local function FCValidateAvoidList(value)
+        if type(value) ~= 'table' then return {} end
+        local valid = {}
+        local seen = {}
+        for _, name in pairs(value) do
+            if type(name) == 'string' and name ~= '' then
+                local key = string.lower(name)
+                if not seen[key] and table.getn(valid) < 256 then
+                    seen[key] = true
+                    table.insert(valid, name)
+                end
+            end
+        end
+        return valid
+    end
+
+    local function FCLocalAvoidList()
+        return FCValidateAvoidList(Prefs.GetFromCurrentProfile('nuggets_avoided_teammates'))
+    end
+
+    local function FCLogAvoidList(owner, names, source)
+        LOG('FCLobby: private avoid list for ' .. tostring(owner) .. ' (' .. source .. '): '
+            .. (table.getn(names) > 0 and table.concat(names, ', ') or '<empty>'))
+    end
+
+    local function FCPlayerNameForOwnerID(ownerID)
+        local nextPlayer, playerState, playerKey
+        if gameInfo.PlayerOptions and type(gameInfo.PlayerOptions.pairs) == 'function' then
+            nextPlayer, playerState, playerKey = gameInfo.PlayerOptions:pairs()
+        else
+            nextPlayer, playerState, playerKey = pairs(gameInfo.PlayerOptions or {})
+        end
+        for _, player in nextPlayer, playerState, playerKey do
+            if player.OwnerID == ownerID then return player.PlayerName end
+        end
+        return tostring(ownerID)
+    end
+
+    function FCLobby_GetAvoidLists()
+        local lists = {}
+        local state = FCPeers()
+        for ownerID, names in pairs(state.avoidLists) do
+            lists[ownerID] = FCValidateAvoidList(names)
+        end
+        lists[localPlayerID] = FCLocalAvoidList()
+        for ownerID, names in pairs(lists) do
+            FCLogAvoidList(FCPlayerNameForOwnerID(ownerID), names, ownerID == localPlayerID and 'local' or 'client')
+        end
+        return lists
+    end
+
+    local function FCSendAvoidList()
+        if lobbyComm:IsHost() then return end
+        local names = FCLocalAvoidList()
+        lobbyComm:SendData(hostID, { Type = 'FCAvoidList', Version = 1, Players = names })
+        FCLogAvoidList(localPlayerName or localPlayerID, names, 'sent privately to host')
+    end
+
+    FCLobby_SendAvoidList = FCSendAvoidList
+
     local function FCSendHello(peerId, reply)
         local hasMinigames = FCHasMinigames()
         local hasLiarsDice = FCHasLiarsDice()
         local ok, err = pcall(function()
-            lobbyComm:SendData(peerId, { Type = 'NuggetsLobbyHello', Version = 5, Reply = reply, Minigames = hasMinigames, LiarsDice = hasLiarsDice, FightClub = true })
+            lobbyComm:SendData(peerId, { Type = 'NuggetsLobbyHello', Version = 6, Reply = reply, Minigames = hasMinigames, LiarsDice = hasLiarsDice, FightClub = true, Avoids = true })
         end)
         if not ok then
             WARN('FCLobby: hello to ' .. tostring(peerId) .. ' failed: ' .. tostring(err))
@@ -814,8 +1057,19 @@ do
             state.minigames[data.SenderID] = (data.Minigames == true)
             state.liarsdice[data.SenderID] = (data.LiarsDice == true)
             state.fightclub[data.SenderID] = (data.FightClub == true and (tonumber(data.Version) or 0) >= 5)
+            state.avoidProtocol[data.SenderID] = (data.Avoids == true and (tonumber(data.Version) or 0) >= 6)
             if not data.Reply then
                 FCSendHello(data.SenderID, true)
+            end
+            if state.avoidProtocol[data.SenderID] then
+                if lobbyComm:IsHost() then
+                    state.avoidLists[data.SenderID] = nil
+                    pcall(function()
+                        lobbyComm:SendData(data.SenderID, { Type = 'FCAvoidListRequest', Version = 1 })
+                    end)
+                elseif data.SenderID == hostID then
+                    FCSendAvoidList()
+                end
             end
             if state.fightclub[data.SenderID] then
                 if lobbyComm:IsHost() then
@@ -827,6 +1081,34 @@ do
                     FCLobby_SendFightClubPreferences()
                 end
             end
+        end,
+    }
+
+    MessageHandlers.FCAvoidListRequest = {
+        Handle = function(data)
+            local state = FCPeers()
+            if not lobbyComm:IsHost() and data.SenderID == hostID and state.avoidProtocol[data.SenderID] then
+                FCSendAvoidList()
+            end
+        end,
+    }
+
+    MessageHandlers.FCAvoidList = {
+        Handle = function(data)
+            if not lobbyComm:IsHost() then return end
+            local state = FCPeers()
+            if not state.avoidProtocol[data.SenderID] then
+                WARN('FCLobby: rejected private avoid list from client without negotiated support')
+                return
+            end
+            local sender = FCSenderName(data)
+            if type(sender) ~= 'string' or sender == '' or type(data.Players) ~= 'table' then
+                WARN('FCLobby: rejected invalid private avoid list')
+                return
+            end
+            local names = FCValidateAvoidList(data.Players)
+            state.avoidLists[data.SenderID] = names
+            FCLogAvoidList(sender, names, 'received privately by host')
         end,
     }
 
