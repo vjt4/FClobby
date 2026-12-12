@@ -334,16 +334,47 @@ do
         return requested
     end
 
+    -- Case-insensitive FAF usernames whose colors are reserved by Fight Club.
+    -- These rules are host-authoritative and do not require the named player to
+    -- run FClobby.
+    local FCForcedPlayerColors = {
+        ['sanman27'] = 4,                 -- Brown
+        ['specterslays137(mvp)'] = 5,    -- Sera Gold
+        ['twitchymofo'] = 6,             -- Yellow
+        ['hyp3r2001'] = 9,               -- Sea Green
+        ['prince0fwrath'] = 10,           -- Dark Olive Green
+        ['masterofseasons'] = 11,         -- Royal Blue
+        ['angelafterlife42'] = 14,        -- Purple
+        ['bharg6516'] = 16,               -- White
+        ['specterslave137'] = 17,         -- Grey
+        ['weckethr'] = 18,                -- Pink
+    }
+
+    local FCResolvingColors = false
     local function FCApplyFightClubColors(state)
+        if FCResolvingColors then return end
+        FCResolvingColors = true
         local reserved = {}
         local preferred = {}
+        -- Forced username colors have first priority, including for stock
+        -- clients. All forced colors are unique by definition.
+        for slot = 1, numOpenSlots do
+            local player = gameInfo.PlayerOptions[slot]
+            local name = player and player.Human and player.PlayerName
+            local color = name and FCForcedPlayerColors[string.lower(name)]
+            if color then
+                reserved[color] = name
+                preferred[name] = color
+            end
+        end
         -- Slot order is the deterministic tie-breaker when two Fight Club players
-        -- request the same color. Native selections never reserve a requested color.
+        -- request the same non-forced color. Native selections never reserve a
+        -- requested color.
         for slot = 1, numOpenSlots do
             local player = gameInfo.PlayerOptions[slot]
             local preference = player and player.Human and state.preferences[player.PlayerName]
             local color = preference and preference.Color
-            if color and not reserved[color] then
+            if color and not preferred[player.PlayerName] and not reserved[color] then
                 reserved[color] = player.PlayerName
                 preferred[player.PlayerName] = color
             end
@@ -399,12 +430,26 @@ do
             Check_Availaible_Color()
             UpdateGame()
         end
+        FCResolvingColors = false
     end
 
     local function FCApplyFightClubPreferences()
         if not lobbyComm or not lobbyComm:IsHost() then return end
         local state = FCPeers()
         FCApplyFightClubColors(state)
+    end
+
+    -- Apply forced username reservations as players join, leave, or change lobby
+    -- state. The re-entry guard above prevents the UpdateGame call made by color
+    -- assignment from resolving recursively.
+    local FCOldUpdateGame = UpdateGame
+    if type(FCOldUpdateGame) == 'function' then
+        UpdateGame = function()
+            FCOldUpdateGame()
+            FCApplyFightClubPreferences()
+        end
+    else
+        WARN('FCLobby: UpdateGame not found, forced player colors apply only at launch')
     end
 
     -- Native lobby color selections can change after Fight Club preferences have
