@@ -586,7 +586,7 @@ do
         ['twitchymofo'] = 6,             -- Yellow
         ['hyp3r2001'] = 9,               -- Sea Green
         ['prince0fwrath'] = 10,           -- Dark Olive Green
-        ['masterofseasons'] = 11,         -- Royal Blue
+        ['masterofseasons'] = 12,         -- UEF Blue
         ['angelafterlife42'] = 14,        -- Purple
         ['bharg6516'] = 16,               -- White
         ['specterslave137'] = 17,         -- Grey
